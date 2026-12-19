@@ -1,6 +1,10 @@
 document.addEventListener("DOMContentLoaded", () => {
   const MODEL_INPUT_SIZE = 416;
-  const CONF_THRESHOLD = 0.45;
+  const MODEL_THRESHOLDS = {
+  cat: 0.45,
+  bird: 0.25,
+  dog: 0.85
+};
   const IOU_THRESHOLD = 0.45;
 
   const modelSelect = document.getElementById("modelSelect");
@@ -122,30 +126,35 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function parseOutput(output, width, height, label) {
-    const data = output.data;
-    const numAnchors = output.dims[2];
-    const boxes = [];
-    for (let i = 0; i < numAnchors; i++) {
-      const cx = data[i];
-      const cy = data[numAnchors + i];
-      const w = data[2 * numAnchors + i];
-      const h = data[3 * numAnchors + i];
-      const score = data[4 * numAnchors + i];
-      if (score >= CONF_THRESHOLD) {
-        const scaleX = width / MODEL_INPUT_SIZE;
-        const scaleY = height / MODEL_INPUT_SIZE;
-        boxes.push({
-          x1: (cx - w / 2) * scaleX,
-          y1: (cy - h / 2) * scaleY,
-          x2: (cx + w / 2) * scaleX,
-          y2: (cy + h / 2) * scaleY,
-          score,
-          label
-        });
-      }
+  const data = output.data;
+  const numAnchors = output.dims[2];
+  const threshold = MODEL_THRESHOLDS[label] ?? 0.45;
+  const boxes = [];
+  let maxScore = 0;
+
+  for (let i = 0; i < numAnchors; i++) {
+    const cx = data[i];
+    const cy = data[numAnchors + i];
+    const w = data[2 * numAnchors + i];
+    const h = data[3 * numAnchors + i];
+    const score = data[4 * numAnchors + i];
+    if (score > maxScore) maxScore = score;
+    if (score >= threshold) {
+      const scaleX = width / MODEL_INPUT_SIZE;
+      const scaleY = height / MODEL_INPUT_SIZE;
+      boxes.push({
+        x1: (cx - w / 2) * scaleX,
+        y1: (cy - h / 2) * scaleY,
+        x2: (cx + w / 2) * scaleX,
+        y2: (cy + h / 2) * scaleY,
+        score,
+        label
+      });
     }
-    return nms(boxes);
   }
+  console.log(`[PetDetection] ${label} max raw score: ${(maxScore * 100).toFixed(1)}% (threshold: ${(threshold * 100).toFixed(0)}%)`);
+  return nms(boxes);
+}
 
   async function saveDetection(entry) {
     try {
