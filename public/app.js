@@ -5,7 +5,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const modelSelect = document.getElementById("modelSelect");
   const imageUpload = document.getElementById("imageUpload");
-  const fileNameEl = document.getElementById("fileName");
   const webcamBtn = document.getElementById("webcamBtn");
   const detectBtn = document.getElementById("detectBtn");
   const refreshHistoryBtn = document.getElementById("refreshHistoryBtn");
@@ -14,11 +13,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const canvas = document.getElementById("canvas");
   const currentResults = document.getElementById("currentResults");
   const historyBody = document.getElementById("historyBody");
-
-  if (!canvas || !webcam || !webcamBtn || !detectBtn || !modelSelect || !statusEl) {
-    console.error("Missing required DOM elements in index.html");
-    return;
-  }
 
   const ctx = canvas.getContext("2d");
   const sessions = {};
@@ -31,20 +25,6 @@ document.addEventListener("DOMContentLoaded", () => {
     console.log("[PetDetection]", message);
   }
 
-  async function getSession(modelName) {
-    if (!sessions[modelName]) {
-      setStatus(`Loading ${modelName}.onnx...`);
-      if (typeof ort === "undefined") {
-        throw new Error("ONNX Runtime Web (ort) failed to load.");
-      }
-      sessions[modelName] = await ort.InferenceSession.create(
-        `/models/${modelName}.onnx`,
-        { executionProviders: ["wasm"] }
-      );
-    }
-    return sessions[modelName];
-  }
-
   function stopWebcam() {
     if (webcamStream) {
       webcamStream.getTracks().forEach((track) => track.stop());
@@ -55,33 +35,26 @@ document.addEventListener("DOMContentLoaded", () => {
     webcamBtn.textContent = "Start Webcam";
   }
 
-  if (imageUpload) {
-    imageUpload.addEventListener("change", (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      if (fileNameEl) fileNameEl.textContent = file.name;
-      stopWebcam();
-      const img = new Image();
-      img.onload = () => {
-        loadedImage = img;
-        activeSource = "upload";
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0);
-        setStatus(`Image loaded (${file.name}). Click Run Detection.`);
-      };
-      img.src = URL.createObjectURL(file);
-    });
-  }
+  imageUpload.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    stopWebcam();
+    const img = new Image();
+    img.onload = () => {
+      loadedImage = img;
+      activeSource = "upload";
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+      setStatus(`Image loaded: ${file.name}. Click Run Detection.`);
+    };
+    img.src = URL.createObjectURL(file);
+  });
 
   webcamBtn.addEventListener("click", async () => {
     if (webcamStream) {
       stopWebcam();
       setStatus("Webcam stopped.");
-      return;
-    }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setStatus("Webcam API not supported in this browser.");
       return;
     }
     try {
@@ -96,9 +69,19 @@ document.addEventListener("DOMContentLoaded", () => {
       setStatus("Webcam active. Click Run Detection.");
     } catch (err) {
       setStatus(`Webcam error: ${err.message}`);
-      console.error(err);
     }
   });
+
+  async function getSession(modelName) {
+    if (!sessions[modelName]) {
+      setStatus(`Loading ${modelName}.onnx...`);
+      sessions[modelName] = await ort.InferenceSession.create(
+        `/models/${modelName}.onnx`,
+        { executionProviders: ["wasm"] }
+      );
+    }
+    return sessions[modelName];
+  }
 
   function preprocess(source) {
     const offscreen = document.createElement("canvas");
@@ -177,7 +160,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadHistory() {
-    if (!historyBody) return;
     try {
       const res = await fetch("/api/detections");
       if (!res.ok) return;
@@ -210,10 +192,6 @@ document.addEventListener("DOMContentLoaded", () => {
       const session = await getSession(modelName);
       const width = activeSource === "webcam" ? webcam.videoWidth : loadedImage.width;
       const height = activeSource === "webcam" ? webcam.videoHeight : loadedImage.height;
-      if (!width || !height) {
-        setStatus("Video or image is not ready yet. Wait a second and try again.");
-        return;
-      }
       canvas.width = width;
       canvas.height = height;
       ctx.drawImage(source, 0, 0, width, height);
@@ -236,14 +214,12 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       if (detections.length === 0) {
-        if (currentResults) currentResults.textContent = `No ${modelName} detected.`;
+        currentResults.textContent = `No ${modelName} detected.`;
         setStatus("Detection complete. No objects found.");
       } else {
-        if (currentResults) {
-          currentResults.innerHTML = detections
-            .map((d) => `<p>${d.label}: ${(d.score * 100).toFixed(1)}%</p>`)
-            .join("");
-        }
+        currentResults.innerHTML = detections
+          .map((d) => `<p>${d.label}: ${(d.score * 100).toFixed(1)}%</p>`)
+          .join("");
         setStatus(`Detected ${detections.length} ${modelName}(s).`);
         await saveDetection({
           model: modelName,
@@ -255,14 +231,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } catch (err) {
       setStatus(`Detection error: ${err.message}`);
-      console.error(err);
     }
   });
 
-  if (refreshHistoryBtn) {
-    refreshHistoryBtn.addEventListener("click", loadHistory);
-  }
-
+  refreshHistoryBtn.addEventListener("click", loadHistory);
   setStatus("Ready. Select a model and upload an image or start the webcam.");
   loadHistory();
 });
