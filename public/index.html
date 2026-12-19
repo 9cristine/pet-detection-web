@@ -4,12 +4,47 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PetDetect · Object Detection</title>
-  <link rel="stylesheet" href="/style.css?v=9" />
+  <link rel="stylesheet" href="/style.css?v=11" />
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-  <div class="app-shell">
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-badge">PD</div>
+        <div>
+          <h1>PetDetect</h1>
+          <span>Object Detection Studio</span>
+        </div>
+      </div>
+
+      <h2>Sign In</h2>
+      <p class="auth-subtitle">Sign in to access the detection workspace. Admin accounts can view History &amp; Reports and Detection Analytics.</p>
+
+      <form id="loginForm" class="auth-form">
+        <div class="field-group">
+          <label for="usernameInput">Username</label>
+          <input type="text" id="usernameInput" autocomplete="username" required />
+        </div>
+
+        <div class="field-group">
+          <label for="passwordInput">Password</label>
+          <input type="password" id="passwordInput" autocomplete="current-password" required />
+        </div>
+
+        <p id="loginError" class="auth-error" style="display: none;"></p>
+        <button type="submit" class="btn-primary auth-submit">Sign In</button>
+      </form>
+
+      <div class="demo-creds">
+        <p><strong>Admin:</strong> admin / admin123</p>
+        <p><strong>User:</strong> user / user123</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="appShell" class="app-shell" style="display: none;">
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-badge">PD</div>
@@ -23,8 +58,8 @@
         <p class="nav-label">Workspace</p>
         <button class="nav-item active" data-view="dashboard" type="button">Dashboard</button>
         <button class="nav-item" data-view="studio" type="button">Detection Studio</button>
-        <button class="nav-item" data-view="history" type="button">History &amp; Reports</button>
-        <button class="nav-item" data-view="analytics" type="button">Detection Analytics</button>
+        <button class="nav-item admin-only" data-view="history" type="button">History &amp; Reports</button>
+        <button class="nav-item admin-only" data-view="analytics" type="button">Detection Analytics</button>
       </div>
 
       <div class="nav-group">
@@ -35,10 +70,11 @@
 
       <div class="sidebar-footer">
         <div class="user-card">
-          <p class="user-name">Cristine Joy Calumbiran</p>
+          <p id="sessionUser" class="user-name">Guest</p>
           <p class="user-meta">DCpET 2-3 · PUP ITECH</p>
-          <span class="role-pill">ADMIN</span>
+          <span id="sessionRole" class="role-pill">USER</span>
         </div>
+        <button id="logoutBtn" class="btn-secondary logout-btn" type="button">Sign Out</button>
       </div>
     </aside>
 
@@ -71,89 +107,4 @@
         <div class="panel">
           <div class="panel-header">
             <h3>Recent Activity</h3>
-            <button id="refreshDashboardBtn" class="btn-secondary" type="button">Refresh</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Model</th>
-                  <th>Label</th>
-                  <th>Confidence</th>
-                  <th>Source</th>
-                </tr>
-              </thead>
-              <tbody id="dashboardHistoryBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="view-studio" class="view">
-        <div class="panel controls-panel">
-          <div class="control-row">
-            <div class="field-group">
-              <label for="modelSelect">Active Model</label>
-              <select id="modelSelect">
-                <option value="cat">Cat</option>
-                <option value="dog">Dog</option>
-                <option value="bird">Bird</option>
-              </select>
-            </div>
-
-            <div class="field-group slider-group">
-              <label for="thresholdSlider">
-                Confidence Threshold: <span id="thresholdValue">45%</span>
-              </label>
-              <input type="range" id="thresholdSlider" min="1" max="100" value="45" />
-            </div>
-
-            <button id="webcamBtn" class="btn-secondary" type="button">Start Webcam</button>
-            <button id="detectBtn" class="btn-primary" type="button">Run Detection</button>
-          </div>
-
-          <div class="upload-row">
-            <input type="file" id="imageUpload" accept="image/*" />
-          </div>
-
-          <p id="status" class="status-text">Ready. Select a model and upload an image or start the webcam.</p>
-        </div>
-
-        <div class="studio-grid">
-          <div class="panel preview-panel">
-            <video id="webcam" autoplay playsinline muted style="display: none;"></video>
-            <canvas id="canvas"></canvas>
-          </div>
-
-          <div class="panel results-panel">
-            <h3>Current Results</h3>
-            <div id="currentResults" class="results-body">No detections yet.</div>
-          </div>
-        </div>
-      </section>
-
-      <section id="view-history" class="view">
-        <div class="panel">
-          <div class="panel-header">
-            <h3>Detection History &amp; Reports</h3>
-            <button id="refreshHistoryBtn" class="btn-secondary" type="button">Refresh</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Model</th>
-                  <th>Label</th>
-                  <th>Confidence</th>
-                  <th>Source</th>
-                </tr>
-              </thead>
-              <tbody id="historyBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="view-analytics" class
+            <button id="refresh
