@@ -9,42 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-  <div id="authScreen" class="auth-screen">
-    <div class="auth-card">
-      <div class="auth-brand">
-        <div class="brand-badge">PD</div>
-        <div>
-          <h1>PetDetect</h1>
-          <span>Object Detection Studio</span>
-        </div>
-      </div>
-
-      <h2>Sign In</h2>
-      <p class="auth-subtitle">Sign in to access the detection workspace. Admin accounts can view History &amp; Reports and Detection Analytics.</p>
-
-      <form id="loginForm" class="auth-form">
-        <div class="field-group">
-          <label for="usernameInput">Username</label>
-          <input type="text" id="usernameInput" autocomplete="username" required />
-        </div>
-
-        <div class="field-group">
-          <label for="passwordInput">Password</label>
-          <input type="password" id="passwordInput" autocomplete="current-password" required />
-        </div>
-
-        <p id="loginError" class="auth-error" style="display: none;"></p>
-        <button type="submit" class="btn-primary auth-submit">Sign In</button>
-      </form>
-
-      <div class="demo-creds">
-        <p><strong>Admin:</strong> admin / admin123</p>
-        <p><strong>User:</strong> user / user123</p>
-      </div>
-    </div>
-  </div>
-
-  <div id="appShell" class="app-shell" style="display: none;">
+  <div id="appShell" class="app-shell">
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-badge">PD</div>
@@ -58,8 +23,8 @@
         <p class="nav-label">Workspace</p>
         <button class="nav-item active" data-view="dashboard" type="button">Dashboard</button>
         <button class="nav-item" data-view="studio" type="button">Detection Studio</button>
-        <button class="nav-item admin-only" data-view="history" type="button">History &amp; Reports</button>
-        <button class="nav-item admin-only" data-view="analytics" type="button">Detection Analytics</button>
+        <button class="nav-item" data-view="history" type="button">History &amp; Reports</button>
+        <button class="nav-item" data-view="analytics" type="button">Detection Analytics</button>
       </div>
 
       <div class="nav-group">
@@ -70,18 +35,17 @@
 
       <div class="sidebar-footer">
         <div class="user-card">
-          <p id="sessionUser" class="user-name">Guest</p>
+          <p class="user-name">PetDetect Workspace</p>
           <p class="user-meta">DCpET 2-3 · PUP ITECH</p>
-          <span id="sessionRole" class="role-pill">USER</span>
+          <span class="role-pill">OPEN</span>
         </div>
-        <button id="logoutBtn" class="btn-secondary logout-btn" type="button">Sign Out</button>
       </div>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
         <h2 id="pageTitle">Dashboard</h2>
-        <p id="pageSubtitle">YOLO11 ONNX models — 416×416 inference with Supabase logging</p>
+        <p id="pageSubtitle">YOLO11 ONNX models — 416x416 inference with Supabase logging</p>
       </header>
 
       <section id="view-dashboard" class="view active">
@@ -232,22 +196,22 @@
               <tbody>
                 <tr>
                   <td>cat.onnx</td>
-                  <td>416 × 416</td>
-                  <td>Slider (1%–100%)</td>
+                  <td>416 x 416</td>
+                  <td>Slider (1%-100%)</td>
                   <td>45%</td>
                   <td>ONNX Runtime Web (WASM)</td>
                 </tr>
                 <tr>
                   <td>dog.onnx</td>
-                  <td>416 × 416</td>
-                  <td>Slider (1%–100%)</td>
+                  <td>416 x 416</td>
+                  <td>Slider (1%-100%)</td>
                   <td>45%</td>
                   <td>ONNX Runtime Web (WASM)</td>
                 </tr>
                 <tr>
                   <td>bird.onnx</td>
-                  <td>416 × 416</td>
-                  <td>Slider (1%–100%)</td>
+                  <td>416 x 416</td>
+                  <td>Slider (1%-100%)</td>
                   <td>45%</td>
                   <td>ONNX Runtime Web (WASM)</td>
                 </tr>
@@ -265,9 +229,9 @@
             <p class="model-desc">Single-class YOLOv11 model for detecting cats in uploaded images and webcam feeds.</p>
             <dl class="spec-list">
               <dt>Architecture</dt><dd>YOLOv11n (ONNX)</dd>
-              <dt>Input Size</dt><dd>416 × 416</dd>
+              <dt>Input Size</dt><dd>416 x 416</dd>
               <dt>Class Mapping</dt><dd>0: cat</dd>
-              <dt>Threshold</dt><dd>Slider (1%–100%)</dd>
+              <dt>Threshold</dt><dd>Slider (1%-100%)</dd>
             </dl>
           </div>
 
@@ -277,9 +241,9 @@
             <p class="model-desc">Single-class YOLOv11 model for detecting dogs with adjustable live slider threshold.</p>
             <dl class="spec-list">
               <dt>Architecture</dt><dd>YOLOv11n (ONNX)</dd>
-              <dt>Input Size</dt><dd>416 × 416</dd>
+              <dt>Input Size</dt><dd>416 x 416</dd>
               <dt>Class Mapping</dt><dd>0: dog</dd>
-              <dt>Threshold</dt><dd>Slider (1%–100%)</dd>
+              <dt>Threshold</dt><dd>Slider (1%-100%)</dd>
             </dl>
           </div>
 
@@ -289,9 +253,9 @@
             <p class="model-desc">Single-class YOLOv11 model for detecting birds in live video and uploaded photos.</p>
             <dl class="spec-list">
               <dt>Architecture</dt><dd>YOLOv11n (ONNX)</dd>
-              <dt>Input Size</dt><dd>416 × 416</dd>
+              <dt>Input Size</dt><dd>416 x 416</dd>
               <dt>Class Mapping</dt><dd>0: bird</dd>
-              <dt>Threshold</dt><dd>Slider (1%–100%)</dd>
+              <dt>Threshold</dt><dd>Slider (1%-100%)</dd>
             </dl>
           </div>
         </div>
@@ -299,6 +263,6 @@
     </main>
   </div>
 
-  <script src="/app.js?v=13"></script>
+  <script src="/app.js?v=14"></script>
 </body>
 </html>
