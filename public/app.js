@@ -1,5 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const MODEL_INPUT_SIZE = 640;
+  const MODEL_INPUT_SIZE = 416;
   const CONF_THRESHOLD = 0.45;
   const IOU_THRESHOLD = 0.45;
 
