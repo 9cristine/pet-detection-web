@@ -78,8 +78,10 @@ section {
 .upload-bar {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 12px;
-  padding: 16px 22px;
+  padding: 0;
+  width: 100%;
 }
 
 #fileName {
