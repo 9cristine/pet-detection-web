@@ -7,42 +7,10 @@ const MODEL_CONFIG = {
 const INPUT_SIZE = 416;
 const IOU_THRESHOLD = 0.45;
 
-const navItems = document.querySelectorAll(".nav-item");
-const views = document.querySelectorAll(".view");
-const pageTitle = document.getElementById("pageTitle");
-const pageSubtitle = document.getElementById("pageSubtitle");
-
-const modelSelect = document.getElementById("modelSelect");
-const thresholdSlider = document.getElementById("thresholdSlider");
-const thresholdValue = document.getElementById("thresholdValue");
-const webcamBtn = document.getElementById("webcamBtn");
-const detectBtn = document.getElementById("detectBtn");
-const imageUpload = document.getElementById("imageUpload");
-const statusEl = document.getElementById("status");
-const videoEl = document.getElementById("webcam");
-const canvasEl = document.getElementById("canvas");
-const ctx = canvasEl.getContext("2d");
-const resultsEl = document.getElementById("currentResults");
-
-const refreshDashboardBtn = document.getElementById("refreshDashboardBtn");
-const refreshHistoryBtn = document.getElementById("refreshHistoryBtn");
-const dashboardHistoryBody = document.getElementById("dashboardHistoryBody");
-const historyBody = document.getElementById("historyBody");
-
-const kpiTotal = document.getElementById("kpiTotal");
-const kpiAvgConf = document.getElementById("kpiAvgConf");
-const kpiTopClass = document.getElementById("kpiTopClass");
-
-const sessions = {};
-let activeStream = null;
-let loadedImage = null;
-let historyRows = [];
-let charts = {};
-
 const VIEW_META = {
   dashboard: {
     title: "Dashboard",
-    subtitle: "YOLO11 ONNX models — 416x416 inference with Supabase logging"
+    subtitle: "Lab-kit telemetry — YOLO11 ONNX models (416x416) & Supabase logs"
   },
   studio: {
     title: "Detection Studio",
@@ -66,89 +34,101 @@ const VIEW_META = {
   }
 };
 
+const dom = {
+  navItems: () => Array.from(document.querySelectorAll(".nav-item[data-view]")),
+  views: () => Array.from(document.querySelectorAll(".view")),
+  pageTitle: document.getElementById("pageTitle"),
+  pageSubtitle: document.getElementById("pageSubtitle"),
+  modelSelect: document.getElementById("modelSelect"),
+  thresholdSlider: document.getElementById("thresholdSlider"),
+  thresholdValue: document.getElementById("thresholdValue"),
+  webcamBtn: document.getElementById("webcamBtn"),
+  detectBtn: document.getElementById("detectBtn"),
+  imageUpload: document.getElementById("imageUpload"),
+  statusEl: document.getElementById("status"),
+  videoEl: document.getElementById("webcam"),
+  canvasEl: document.getElementById("canvas"),
+  resultsEl: document.getElementById("currentResults"),
+  refreshDashboardBtn: document.getElementById("refreshDashboardBtn"),
+  refreshHistoryBtn: document.getElementById("refreshHistoryBtn"),
+  dashboardHistoryBody: document.getElementById("dashboardHistoryBody"),
+  historyBody: document.getElementById("historyBody"),
+  kpiTotal: document.getElementById("kpiTotal"),
+  kpiAvgConf: document.getElementById("kpiAvgConf"),
+  kpiTopClass: document.getElementById("kpiTopClass")
+};
+
+const ctx = dom.canvasEl ? dom.canvasEl.getContext("2d") : null;
+const sessions = {};
+let activeStream = null;
+let loadedImage = null;
+let historyRows = [];
+let charts = {};
+
+function setStatus(message) {
+  if (dom.statusEl) {
+    dom.statusEl.textContent = message;
+  }
+}
+
+function stopWebcam() {
+  if (activeStream) {
+    activeStream.getTracks().forEach((track) => track.stop());
+    activeStream = null;
+  }
+  if (dom.videoEl) {
+    dom.videoEl.style.display = "none";
+    dom.videoEl.srcObject = null;
+  }
+  if (dom.webcamBtn) {
+    dom.webcamBtn.textContent = "Start Webcam";
+  }
+}
+
 function switchView(viewName) {
-  if (viewName !== "studio") {
+  const targetView = VIEW_META[viewName] ? viewName : "dashboard";
+  if (targetView !== "studio") {
     stopWebcam();
   }
-  navItems.forEach((btn) => btn.classList.toggle("active", btn.dataset.view === viewName));
-  views.forEach((sec) => sec.classList.toggle("active", sec.id === `view-${viewName}`));
-  const meta = VIEW_META[viewName] || VIEW_META.dashboard;
-  pageTitle.textContent = meta.title;
-  pageSubtitle.textContent = meta.subtitle;
-  if (viewName === "analytics") {
+
+  dom.navItems().forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.view === targetView);
+  });
+
+  dom.views().forEach((section) => {
+    section.classList.toggle("active", section.id === `view-${targetView}`);
+  });
+
+  const meta = VIEW_META[targetView];
+  if (dom.pageTitle) dom.pageTitle.textContent = meta.title;
+  if (dom.pageSubtitle) dom.pageSubtitle.textContent = meta.subtitle;
+
+  if (targetView === "analytics") {
     renderCharts(historyRows);
   }
 }
 
-navItems.forEach((btn) => {
-  btn.addEventListener("click", () => switchView(btn.dataset.view));
-});
-
-thresholdSlider.addEventListener("input", () => {
-  thresholdValue.textContent = `${thresholdSlider.value}%`;
-});
+function bindNavigation() {
+  document.addEventListener("click", (event) => {
+    const btn = event.target.closest(".nav-item[data-view]");
+    if (!btn) return;
+    event.preventDefault();
+    switchView(btn.dataset.view);
+  });
+}
 
 async function getSession(modelKey) {
   if (sessions[modelKey]) return sessions[modelKey];
-  statusEl.textContent = `Loading ${modelKey}.onnx...`;
+  if (typeof ort === "undefined" || !ort.InferenceSession) {
+    throw new Error("ONNX Runtime Web did not load.");
+  }
+  setStatus(`Loading ${modelKey}.onnx...`);
   const session = await ort.InferenceSession.create(MODEL_CONFIG[modelKey].path, {
     executionProviders: ["wasm"]
   });
   sessions[modelKey] = session;
   return session;
 }
-
-function stopWebcam() {
-  if (activeStream) {
-    activeStream.getTracks().forEach((t) => t.stop());
-    activeStream = null;
-  }
-  videoEl.style.display = "none";
-  webcamBtn.textContent = "Start Webcam";
-}
-
-webcamBtn.addEventListener("click", async () => {
-  if (activeStream) {
-    stopWebcam();
-    statusEl.textContent = "Webcam stopped.";
-    return;
-  }
-  try {
-    activeStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "environment" },
-      audio: false
-    });
-    videoEl.srcObject = activeStream;
-    videoEl.style.display = "block";
-    await videoEl.play();
-    canvasEl.width = videoEl.videoWidth || 640;
-    canvasEl.height = videoEl.videoHeight || 480;
-    ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
-    webcamBtn.textContent = "Stop Webcam";
-    statusEl.textContent = "Webcam active. Click Run Detection.";
-  } catch (err) {
-    statusEl.textContent = `Webcam error: ${err.message}`;
-  }
-});
-
-imageUpload.addEventListener("change", (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  stopWebcam();
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      loadedImage = img;
-      canvasEl.width = img.naturalWidth;
-      canvasEl.height = img.naturalHeight;
-      ctx.drawImage(img, 0, 0);
-      statusEl.textContent = `Loaded ${file.name}. Click Run Detection.`;
-    };
-    img.src = reader.result;
-  };
-  reader.readAsDataURL(file);
-});
 
 function preprocess(sourceCanvas) {
   const tmp = document.createElement("canvas");
@@ -166,6 +146,7 @@ function preprocess(sourceCanvas) {
     floatData[planeSize + i] = data[i * 4 + 1] / 255;
     floatData[planeSize * 2 + i] = data[i * 4 + 2] / 255;
   }
+
   return new ort.Tensor("float32", floatData, [1, 3, INPUT_SIZE, INPUT_SIZE]);
 }
 
@@ -230,8 +211,9 @@ function postprocess(output, confThreshold, width, height, label) {
 }
 
 function drawDetections(boxes) {
-  ctx.lineWidth = Math.max(2, Math.round(canvasEl.width / 220));
-  ctx.font = `${Math.max(14, Math.round(canvasEl.width / 45))}px sans-serif`;
+  if (!ctx || !dom.canvasEl) return;
+  ctx.lineWidth = Math.max(2, Math.round(dom.canvasEl.width / 220));
+  ctx.font = `${Math.max(14, Math.round(dom.canvasEl.width / 45))}px sans-serif`;
 
   for (const box of boxes) {
     const w = box.x2 - box.x1;
@@ -250,77 +232,18 @@ function drawDetections(boxes) {
 
 async function saveDetection(payload) {
   try {
-    await fetch("/api/detections", {
+    const res = await fetch("/api/detections", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
-    await loadHistory();
+    if (res.ok) {
+      await loadHistory();
+    }
   } catch (err) {
     console.error("Failed to log detection:", err);
   }
 }
-
-detectBtn.addEventListener("click", async () => {
-  const isWebcam = Boolean(activeStream);
-  if (isWebcam) {
-    canvasEl.width = videoEl.videoWidth || 640;
-    canvasEl.height = videoEl.videoHeight || 480;
-    ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
-  } else if (loadedImage) {
-    canvasEl.width = loadedImage.naturalWidth;
-    canvasEl.height = loadedImage.naturalHeight;
-    ctx.drawImage(loadedImage, 0, 0);
-  } else {
-    statusEl.textContent = "Upload an image or start the webcam first.";
-    return;
-  }
-
-  const modelKey = modelSelect.value;
-  const confThreshold = Number(thresholdSlider.value) / 100;
-
-  try {
-    const session = await getSession(modelKey);
-    statusEl.textContent = "Running inference...";
-    const inputName = session.inputNames[0];
-    const tensor = preprocess(canvasEl);
-    const outputs = await session.run({ [inputName]: tensor });
-    const firstOutput = outputs[session.outputNames[0]];
-    const boxes = postprocess(
-      firstOutput,
-      confThreshold,
-      canvasEl.width,
-      canvasEl.height,
-      MODEL_CONFIG[modelKey].label
-    );
-
-    drawDetections(boxes);
-
-    if (!boxes.length) {
-      resultsEl.textContent = "No detections above the current threshold.";
-      statusEl.textContent = "Done. 0 detections.";
-      return;
-    }
-
-    resultsEl.innerHTML = boxes
-      .map(
-        (b) =>
-          `<div class="result-item"><strong>${b.label}</strong> — ${(b.score * 100).toFixed(1)}%</div>`
-      )
-      .join("");
-    statusEl.textContent = `Done. ${boxes.length} detection(s) found.`;
-
-    const top = boxes[0];
-    await saveDetection({
-      model: `${modelKey}.onnx`,
-      label: top.label,
-      confidence: Number((top.score * 100).toFixed(2)),
-      source: isWebcam ? "webcam" : "upload"
-    });
-  } catch (err) {
-    statusEl.textContent = `Inference error: ${err.message}`;
-  }
-});
 
 function formatRows(rows) {
   if (!rows.length) {
@@ -329,7 +252,10 @@ function formatRows(rows) {
   return rows
     .map((r) => {
       const time = r.created_at ? new Date(r.created_at).toLocaleString() : "-";
-      const conf = r.confidence !== undefined && r.confidence !== null ? `${Number(r.confidence).toFixed(1)}%` : "-";
+      const conf =
+        r.confidence !== undefined && r.confidence !== null
+          ? `${Number(r.confidence).toFixed(1)}%`
+          : "-";
       return `<tr>
         <td>${time}</td>
         <td>${r.model || "-"}</td>
@@ -342,20 +268,25 @@ function formatRows(rows) {
 }
 
 function renderTables(rows) {
-  dashboardHistoryBody.innerHTML = formatRows(rows.slice(0, 10));
-  historyBody.innerHTML = formatRows(rows);
+  if (dom.dashboardHistoryBody) {
+    dom.dashboardHistoryBody.innerHTML = formatRows(rows.slice(0, 10));
+  }
+  if (dom.historyBody) {
+    dom.historyBody.innerHTML = formatRows(rows);
+  }
 }
 
 function renderKPIs(rows) {
-  kpiTotal.textContent = String(rows.length);
+  if (dom.kpiTotal) dom.kpiTotal.textContent = String(rows.length);
+
   if (!rows.length) {
-    kpiAvgConf.textContent = "0.0%";
-    kpiTopClass.textContent = "-";
+    if (dom.kpiAvgConf) dom.kpiAvgConf.textContent = "0.0%";
+    if (dom.kpiTopClass) dom.kpiTopClass.textContent = "-";
     return;
   }
 
   const sum = rows.reduce((acc, r) => acc + (Number(r.confidence) || 0), 0);
-  kpiAvgConf.textContent = `${(sum / rows.length).toFixed(1)}%`;
+  if (dom.kpiAvgConf) dom.kpiAvgConf.textContent = `${(sum / rows.length).toFixed(1)}%`;
 
   const counts = {};
   for (const r of rows) {
@@ -363,10 +294,11 @@ function renderKPIs(rows) {
     counts[key] = (counts[key] || 0) + 1;
   }
   const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-  kpiTopClass.textContent = top ? `${top[0]} (${top[1]})` : "-";
+  if (dom.kpiTopClass) dom.kpiTopClass.textContent = top ? `${top[0]} (${top[1]})` : "-";
 }
 
 function upsertChart(key, canvasId, config) {
+  if (typeof Chart === "undefined") return;
   if (charts[key]) charts[key].destroy();
   const el = document.getElementById(canvasId);
   if (!el) return;
@@ -426,7 +358,8 @@ async function loadHistory() {
     historyRows = Array.isArray(rows) ? rows : [];
     renderTables(historyRows);
     renderKPIs(historyRows);
-    if (document.getElementById("view-analytics").classList.contains("active")) {
+    const analyticsView = document.getElementById("view-analytics");
+    if (analyticsView && analyticsView.classList.contains("active")) {
       renderCharts(historyRows);
     }
   } catch (err) {
@@ -434,8 +367,131 @@ async function loadHistory() {
   }
 }
 
-refreshDashboardBtn.addEventListener("click", loadHistory);
-refreshHistoryBtn.addEventListener("click", loadHistory);
+if (dom.thresholdSlider && dom.thresholdValue) {
+  dom.thresholdSlider.addEventListener("input", () => {
+    dom.thresholdValue.textContent = `${dom.thresholdSlider.value}%`;
+  });
+}
 
+if (dom.webcamBtn && dom.videoEl && dom.canvasEl && ctx) {
+  dom.webcamBtn.addEventListener("click", async () => {
+    if (activeStream) {
+      stopWebcam();
+      setStatus("Webcam stopped.");
+      return;
+    }
+    try {
+      activeStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+        audio: false
+      });
+      dom.videoEl.srcObject = activeStream;
+      dom.videoEl.style.display = "block";
+      await dom.videoEl.play();
+      dom.canvasEl.width = dom.videoEl.videoWidth || 640;
+      dom.canvasEl.height = dom.videoEl.videoHeight || 480;
+      ctx.drawImage(dom.videoEl, 0, 0, dom.canvasEl.width, dom.canvasEl.height);
+      dom.webcamBtn.textContent = "Stop Webcam";
+      setStatus("Webcam active. Click Run Detection.");
+    } catch (err) {
+      setStatus(`Webcam error: ${err.message}`);
+    }
+  });
+}
+
+if (dom.imageUpload && dom.canvasEl && ctx) {
+  dom.imageUpload.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    stopWebcam();
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        loadedImage = img;
+        dom.canvasEl.width = img.naturalWidth;
+        dom.canvasEl.height = img.naturalHeight;
+        ctx.drawImage(img, 0, 0);
+        setStatus(`Loaded ${file.name}. Click Run Detection.`);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+if (dom.detectBtn && dom.canvasEl && ctx && dom.modelSelect && dom.thresholdSlider) {
+  dom.detectBtn.addEventListener("click", async () => {
+    const isWebcam = Boolean(activeStream && dom.videoEl);
+    if (isWebcam) {
+      dom.canvasEl.width = dom.videoEl.videoWidth || 640;
+      dom.canvasEl.height = dom.videoEl.videoHeight || 480;
+      ctx.drawImage(dom.videoEl, 0, 0, dom.canvasEl.width, dom.canvasEl.height);
+    } else if (loadedImage) {
+      dom.canvasEl.width = loadedImage.naturalWidth;
+      dom.canvasEl.height = loadedImage.naturalHeight;
+      ctx.drawImage(loadedImage, 0, 0);
+    } else {
+      setStatus("Upload an image or start the webcam first.");
+      return;
+    }
+
+    const modelKey = dom.modelSelect.value;
+    const confThreshold = Number(dom.thresholdSlider.value) / 100;
+
+    try {
+      const session = await getSession(modelKey);
+      setStatus("Running inference...");
+      const inputName = session.inputNames[0];
+      const tensor = preprocess(dom.canvasEl);
+      const outputs = await session.run({ [inputName]: tensor });
+      const firstOutput = outputs[session.outputNames[0]];
+      const boxes = postprocess(
+        firstOutput,
+        confThreshold,
+        dom.canvasEl.width,
+        dom.canvasEl.height,
+        MODEL_CONFIG[modelKey].label
+      );
+
+      drawDetections(boxes);
+
+      if (!boxes.length) {
+        if (dom.resultsEl) dom.resultsEl.textContent = "No detections above the current threshold.";
+        setStatus("Done. 0 detections.");
+        return;
+      }
+
+      if (dom.resultsEl) {
+        dom.resultsEl.innerHTML = boxes
+          .map(
+            (b) =>
+              `<div class="result-item"><strong>${b.label}</strong> — ${(b.score * 100).toFixed(1)}%</div>`
+          )
+          .join("");
+      }
+      setStatus(`Done. ${boxes.length} detection(s) found.`);
+
+      const top = boxes[0];
+      await saveDetection({
+        model: `${modelKey}.onnx`,
+        label: top.label,
+        confidence: Number((top.score * 100).toFixed(2)),
+        source: isWebcam ? "webcam" : "upload"
+      });
+    } catch (err) {
+      setStatus(`Inference error: ${err.message}`);
+    }
+  });
+}
+
+if (dom.refreshDashboardBtn) {
+  dom.refreshDashboardBtn.addEventListener("click", loadHistory);
+}
+if (dom.refreshHistoryBtn) {
+  dom.refreshHistoryBtn.addEventListener("click", loadHistory);
+}
+
+bindNavigation();
 switchView("dashboard");
 loadHistory();
