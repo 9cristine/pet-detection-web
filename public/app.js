@@ -1,11 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
   const MODEL_INPUT_SIZE = 416;
   const IOU_THRESHOLD = 0.45;
-  const MODEL_THRESHOLDS = {
-    cat: 0.45,
-    bird: 0.25,
-    dog: 0.85
-  };
 
   const navItems = document.querySelectorAll(".nav-item");
   const views = document.querySelectorAll(".view");
@@ -13,6 +8,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const pageSubtitle = document.getElementById("pageSubtitle");
 
   const modelSelect = document.getElementById("modelSelect");
+  const thresholdSlider = document.getElementById("thresholdSlider");
+  const thresholdValue = document.getElementById("thresholdValue");
   const imageUpload = document.getElementById("imageUpload");
   const webcamBtn = document.getElementById("webcamBtn");
   const detectBtn = document.getElementById("detectBtn");
@@ -39,12 +36,16 @@ document.addEventListener("DOMContentLoaded", () => {
   let sourceChart = null;
   let confidenceChart = null;
 
+  thresholdSlider.addEventListener("input", () => {
+    thresholdValue.textContent = `${thresholdSlider.value}%`;
+  });
+
   const viewMeta = {
     dashboard: ["Dashboard", "Overview of logged detections and active models"],
     studio: ["Detection Studio", "Run real-time cat, bird, and dog inference in the browser"],
     history: ["History & Reports", "Complete log of detections saved in Supabase"],
     analytics: ["Detection Analytics", "Class breakdown, source split, and confidence trends"],
-    performance: ["Model Performance", "Per-model input size and threshold configuration"],
+    performance: ["Model Performance", "Runtime configuration and live slider threshold"],
     models: ["Model Information", "YOLO11n ONNX models — 416×416 inference"]
   };
 
@@ -169,7 +170,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function parseOutput(output, width, height, label) {
     const data = output.data;
     const numAnchors = output.dims[2];
-    const threshold = MODEL_THRESHOLDS[label] ?? 0.45;
+    const threshold = Number(thresholdSlider.value) / 100;
     const boxes = [];
     let maxScore = 0;
 
@@ -193,7 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
     }
-    console.log(`[PetDetection] ${label} max raw score: ${(maxScore * 100).toFixed(1)}%`);
+    console.log(`[PetDetection] ${label} max raw score: ${(maxScore * 100).toFixed(1)}% (slider: ${thresholdSlider.value}%)`);
     return nms(boxes);
   }
 
@@ -403,7 +404,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       if (detections.length === 0) {
-        currentResults.textContent = `No ${modelName} detected.`;
+        currentResults.textContent = `No ${modelName} detected at ${thresholdSlider.value}% threshold.`;
         setStatus("Detection complete. No objects found.");
       } else {
         currentResults.innerHTML = detections
