@@ -4,6 +4,7 @@ const IOU_THRESHOLD = 0.45;
 
 const modelSelect = document.getElementById("modelSelect");
 const imageUpload = document.getElementById("imageUpload");
+const fileNameEl = document.getElementById("fileName");
 const webcamBtn = document.getElementById("webcamBtn");
 const detectBtn = document.getElementById("detectBtn");
 const refreshHistoryBtn = document.getElementById("refreshHistoryBtn");
@@ -43,6 +44,7 @@ function stopWebcam() {
 imageUpload.addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  if (fileNameEl) fileNameEl.textContent = file.name;
   stopWebcam();
   const img = new Image();
   img.onload = () => {

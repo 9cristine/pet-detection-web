@@ -14,6 +14,12 @@
     <p>Run real-time cat, bird, and dog detection in the browser with persistent Supabase logging.</p>
   </header>
 
+  <section class="upload-bar">
+    <label for="imageUpload" class="upload-btn">Upload Image</label>
+    <input type="file" id="imageUpload" accept="image/*" hidden />
+    <span id="fileName">No file chosen</span>
+  </section>
+
   <section class="controls">
     <div class="control-row">
       <div class="field-group">
@@ -25,8 +31,6 @@
         </select>
       </div>
 
-      <label for="imageUpload" class="upload-btn">Upload Image</label>
-      <input type="file" id="imageUpload" accept="image/*" hidden />
       <button id="webcamBtn" type="button">Start Webcam</button>
       <button id="detectBtn" type="button">Run Detection</button>
     </div>
@@ -62,6 +66,6 @@
       <tbody id="historyBody"></tbody>
     </table>
   </section>
-
+  
 </body>
 </html>
