@@ -15,16 +15,21 @@
   </header>
 
   <section class="controls">
-    <label for="modelSelect">Active Model</label>
-    <select id="modelSelect">
-      <option value="cat">Cat</option>
-      <option value="dog">Dog</option>
-      <option value="bird">Bird</option>
-    </select>
+    <div class="control-row">
+      <div class="field-group">
+        <label for="modelSelect">Active Model</label>
+        <select id="modelSelect">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+          <option value="bird">Bird</option>
+        </select>
+      </div>
 
-    <input type="file" id="imageUpload" accept="image/*" />
-    <button id="webcamBtn" type="button">Start Webcam</button>
-    <button id="detectBtn" type="button">Run Detection</button>
+      <label for="imageUpload" class="upload-btn">Upload Image</label>
+      <input type="file" id="imageUpload" accept="image/*" hidden />
+      <button id="webcamBtn" type="button">Start Webcam</button>
+      <button id="detectBtn" type="button">Run Detection</button>
+    </div>
   </section>
 
   <p id="status">Ready. Select a model and upload an image or start the webcam.</p>
@@ -40,8 +45,10 @@
   </section>
 
   <section class="history">
-    <h2>Detection History</h2>
-    <button id="refreshHistoryBtn" type="button">Refresh</button>
+    <div class="history-header">
+      <h2>Detection History</h2>
+      <button id="refreshHistoryBtn" type="button">Refresh</button>
+    </div>
     <table>
       <thead>
         <tr>
