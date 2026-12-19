@@ -245,6 +245,49 @@ body {
   color: var(--muted);
 }
 
+.slider-group {
+  min-width: 220px;
+}
+
+#thresholdValue {
+  color: #5eead4;
+  font-weight: 700;
+}
+
+input[type="range"]#thresholdSlider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #0a1525;
+  border: 1px solid var(--border);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]#thresholdSlider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #042f2e;
+  box-shadow: 0 0 8px var(--accent-glow);
+  cursor: pointer;
+}
+
+input[type="range"]#thresholdSlider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #042f2e;
+  box-shadow: 0 0 8px var(--accent-glow);
+  cursor: pointer;
+}
+
 select,
 input[type="file"] {
   background: #0a1525;
@@ -421,19 +464,4 @@ th {
   text-transform: uppercase;
 }
 
-@media (max-width: 960px) {
-  .app-shell {
-    flex-direction: column;
-  }
-  .sidebar {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-  .kpi-grid,
-  .studio-grid,
-  .charts-grid,
-  .models-grid {
-    grid-template-columns: 1fr;
-  }
-}
+@media
