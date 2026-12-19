@@ -67,13 +67,11 @@ function switchView(viewName) {
   const target = VIEW_META[viewName] ? viewName : "dashboard";
   if (target !== "studio") stopWebcam();
 
-  const buttons = document.querySelectorAll(".nav-item[data-view]");
-  buttons.forEach((btn) => {
+  document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === target);
   });
 
-  const sections = document.querySelectorAll(".view");
-  sections.forEach((sec) => {
+  document.querySelectorAll(".view").forEach((sec) => {
     const isMatch = sec.id === `view-${target}`;
     sec.classList.toggle("active", isMatch);
     sec.style.display = isMatch ? "block" : "none";
@@ -88,14 +86,26 @@ function switchView(viewName) {
   if (target === "analytics") renderCharts(historyRows);
 }
 
-function wireNavButtons() {
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest(".nav-item[data-view]");
-    if (!btn) return;
-    e.preventDefault();
-    switchView(btn.dataset.view);
+function bindNavNow() {
+  document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+    btn.onclick = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      switchView(btn.dataset.view);
+    };
   });
 }
+
+document.addEventListener(
+  "click",
+  (event) => {
+    const btn = event.target.closest(".nav-item[data-view]");
+    if (!btn) return;
+    event.preventDefault();
+    switchView(btn.dataset.view);
+  },
+  true
+);
 
 async function getSession(modelKey) {
   if (sessions[modelKey]) return sessions[modelKey];
@@ -314,3 +324,175 @@ function renderCharts(rows) {
   const latest = rows.slice(0, 20).reverse();
   upsertChart("confidence", "confidenceChart", {
     type: "line",
+    data: {
+      labels: latest.map((_, i) => `#${i + 1}`),
+      datasets: [
+        {
+          label: "Confidence (%)",
+          data: latest.map((r) => Number(r.confidence) || 0),
+          tension: 0.25
+        }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+}
+
+async function loadHistory() {
+  try {
+    const res = await fetch("/api/detections");
+    if (!res.ok) return;
+    const rows = await res.json();
+    historyRows = Array.isArray(rows) ? rows : [];
+    renderTables(historyRows);
+    renderKPIs(historyRows);
+    const analyticsView = byId("view-analytics");
+    if (analyticsView && analyticsView.classList.contains("active")) {
+      renderCharts(historyRows);
+    }
+  } catch (err) {
+    console.error("Failed to load history:", err);
+  }
+}
+
+function wireControls() {
+  const thresholdSlider = byId("thresholdSlider");
+  const thresholdValue = byId("thresholdValue");
+  const webcamBtn = byId("webcamBtn");
+  const imageUpload = byId("imageUpload");
+  const detectBtn = byId("detectBtn");
+  const videoEl = byId("webcam");
+  const canvasEl = byId("canvas");
+  const ctx = canvasEl ? canvasEl.getContext("2d") : null;
+
+  if (thresholdSlider && thresholdValue) {
+    thresholdSlider.addEventListener("input", () => {
+      thresholdValue.textContent = `${thresholdSlider.value}%`;
+    });
+  }
+
+  if (webcamBtn && videoEl && canvasEl && ctx) {
+    webcamBtn.addEventListener("click", async () => {
+      if (activeStream) {
+        stopWebcam();
+        setStatus("Webcam stopped.");
+        return;
+      }
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false
+        });
+        videoEl.srcObject = activeStream;
+        videoEl.style.display = "block";
+        await videoEl.play();
+        canvasEl.width = videoEl.videoWidth || 640;
+        canvasEl.height = videoEl.videoHeight || 480;
+        ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+        webcamBtn.textContent = "Stop Webcam";
+        setStatus("Webcam active. Click Run Detection.");
+      } catch (err) {
+        setStatus(`Webcam error: ${err.message}`);
+      }
+    });
+  }
+
+  if (imageUpload && canvasEl && ctx) {
+    imageUpload.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      stopWebcam();
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          loadedImage = img;
+          canvasEl.width = img.naturalWidth;
+          canvasEl.height = img.naturalHeight;
+          ctx.drawImage(img, 0, 0);
+          setStatus(`Loaded ${file.name}. Click Run Detection.`);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  if (detectBtn && canvasEl && ctx) {
+    detectBtn.addEventListener("click", async () => {
+      const isWebcam = Boolean(activeStream && videoEl);
+      if (isWebcam) {
+        canvasEl.width = videoEl.videoWidth || 640;
+        canvasEl.height = videoEl.videoHeight || 480;
+        ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+      } else if (loadedImage) {
+        canvasEl.width = loadedImage.naturalWidth;
+        canvasEl.height = loadedImage.naturalHeight;
+        ctx.drawImage(loadedImage, 0, 0);
+      } else {
+        setStatus("Upload an image or start the webcam first.");
+        return;
+      }
+
+      const modelSelect = byId("modelSelect");
+      const slider = byId("thresholdSlider");
+      const resultsEl = byId("currentResults");
+      const modelKey = modelSelect ? modelSelect.value : "cat";
+      const confThreshold = slider ? Number(slider.value) / 100 : 0.45;
+
+      try {
+        const session = await getSession(modelKey);
+        setStatus("Running inference...");
+        const inputName = session.inputNames[0];
+        const tensor = preprocess(canvasEl);
+        const outputs = await session.run({ [inputName]: tensor });
+        const firstOutput = outputs[session.outputNames[0]];
+        const boxes = postprocess(
+          firstOutput,
+          confThreshold,
+          canvasEl.width,
+          canvasEl.height,
+          MODEL_CONFIG[modelKey].label
+        );
+
+        drawDetections(canvasEl, boxes);
+
+        if (!boxes.length) {
+          if (resultsEl) resultsEl.textContent = "No detections above the current threshold.";
+          setStatus("Done. 0 detections.");
+          return;
+        }
+
+        if (resultsEl) {
+          resultsEl.innerHTML = boxes
+            .map(
+              (b) =>
+                `<div class="result-item"><strong>${b.label}</strong> — ${(b.score * 100).toFixed(1)}%</div>`
+            )
+            .join("");
+        }
+        setStatus(`Done. ${boxes.length} detection(s) found.`);
+
+        const top = boxes[0];
+        await saveDetection({
+          model: `${modelKey}.onnx`,
+          label: top.label,
+          confidence: Number((top.score * 100).toFixed(2)),
+          source: isWebcam ? "webcam" : "upload"
+        });
+      } catch (err) {
+        setStatus(`Inference error: ${err.message}`);
+      }
+    });
+  }
+
+  const refreshDashboardBtn = byId("refreshDashboardBtn");
+  const refreshHistoryBtn = byId("refreshHistoryBtn");
+  if (refreshDashboardBtn) refreshDashboardBtn.addEventListener("click", loadHistory);
+  if (refreshHistoryBtn) refreshHistoryBtn.addEventListener("click", loadHistory);
+}
+
+bindNavNow();
+wireControls();
+switchView("dashboard");
+loadHistory();
