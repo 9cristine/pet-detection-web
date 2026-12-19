@@ -107,4 +107,198 @@
         <div class="panel">
           <div class="panel-header">
             <h3>Recent Activity</h3>
-            <button id="refresh
+            <button id="refreshDashboardBtn" class="btn-secondary" type="button">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Model</th>
+                  <th>Label</th>
+                  <th>Confidence</th>
+                  <th>Source</th>
+                </tr>
+              </thead>
+              <tbody id="dashboardHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-studio" class="view">
+        <div class="panel controls-panel">
+          <div class="control-row">
+            <div class="field-group">
+              <label for="modelSelect">Active Model</label>
+              <select id="modelSelect">
+                <option value="cat">Cat</option>
+                <option value="dog">Dog</option>
+                <option value="bird">Bird</option>
+              </select>
+            </div>
+
+            <div class="field-group slider-group">
+              <label for="thresholdSlider">
+                Confidence Threshold: <span id="thresholdValue">45%</span>
+              </label>
+              <input type="range" id="thresholdSlider" min="1" max="100" value="45" />
+            </div>
+
+            <button id="webcamBtn" class="btn-secondary" type="button">Start Webcam</button>
+            <button id="detectBtn" class="btn-primary" type="button">Run Detection</button>
+          </div>
+
+          <div class="upload-row">
+            <input type="file" id="imageUpload" accept="image/*" />
+          </div>
+
+          <p id="status" class="status-text">Ready. Select a model and upload an image or start the webcam.</p>
+        </div>
+
+        <div class="studio-grid">
+          <div class="panel preview-panel">
+            <video id="webcam" autoplay playsinline muted style="display: none;"></video>
+            <canvas id="canvas"></canvas>
+          </div>
+
+          <div class="panel results-panel">
+            <h3>Current Results</h3>
+            <div id="currentResults" class="results-body">No detections yet.</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-history" class="view">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Detection History &amp; Reports</h3>
+            <button id="refreshHistoryBtn" class="btn-secondary" type="button">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Model</th>
+                  <th>Label</th>
+                  <th>Confidence</th>
+                  <th>Source</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-analytics" class="view">
+        <div class="charts-grid">
+          <div class="panel">
+            <h3>Detections by Class</h3>
+            <div class="chart-box">
+              <canvas id="classChart"></canvas>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Source Distribution</h3>
+            <div class="chart-box">
+              <canvas id="sourceChart"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Confidence Score Trend (Latest 20)</h3>
+          <div class="chart-box chart-wide">
+            <canvas id="confidenceChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-performance" class="view">
+        <div class="panel">
+          <h3>Model Runtime Settings</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Input Size</th>
+                  <th>Confidence Threshold</th>
+                  <th>IoU Threshold</th>
+                  <th>Runtime</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>cat.onnx</td>
+                  <td>416 × 416</td>
+                  <td>Slider (1%–100%)</td>
+                  <td>45%</td>
+                  <td>ONNX Runtime Web (WASM)</td>
+                </tr>
+                <tr>
+                  <td>dog.onnx</td>
+                  <td>416 × 416</td>
+                  <td>Slider (1%–100%)</td>
+                  <td>45%</td>
+                  <td>ONNX Runtime Web (WASM)</td>
+                </tr>
+                <tr>
+                  <td>bird.onnx</td>
+                  <td>416 × 416</td>
+                  <td>Slider (1%–100%)</td>
+                  <td>45%</td>
+                  <td>ONNX Runtime Web (WASM)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-models" class="view">
+        <div class="models-grid">
+          <div class="model-card">
+            <span class="model-tag">M1</span>
+            <h3>Cat Detector</h3>
+            <p class="model-desc">Single-class YOLOv11 model for detecting cats in uploaded images and webcam feeds.</p>
+            <dl class="spec-list">
+              <dt>Architecture</dt><dd>YOLOv11n (ONNX)</dd>
+              <dt>Input Size</dt><dd>416 × 416</dd>
+              <dt>Class Mapping</dt><dd>0: cat</dd>
+              <dt>Threshold</dt><dd>Slider (1%–100%)</dd>
+            </dl>
+          </div>
+
+          <div class="model-card">
+            <span class="model-tag">M2</span>
+            <h3>Dog Detector</h3>
+            <p class="model-desc">Single-class YOLOv11 model for detecting dogs with adjustable live slider threshold.</p>
+            <dl class="spec-list">
+              <dt>Architecture</dt><dd>YOLOv11n (ONNX)</dd>
+              <dt>Input Size</dt><dd>416 × 416</dd>
+              <dt>Class Mapping</dt><dd>0: dog</dd>
+              <dt>Threshold</dt><dd>Slider (1%–100%)</dd>
+            </dl>
+          </div>
+
+          <div class="model-card">
+            <span class="model-tag">M3</span>
+            <h3>Bird Detector</h3>
+            <p class="model-desc">Single-class YOLOv11 model for detecting birds in live video and uploaded photos.</p>
+            <dl class="spec-list">
+              <dt>Architecture</dt><dd>YOLOv11n (ONNX)</dd>
+              <dt>Input Size</dt><dd>416 × 416</dd>
+              <dt>Class Mapping</dt><dd>0: bird</dd>
+              <dt>Threshold</dt><dd>Slider (1%–100%)</dd>
+            </dl>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js?v=12"></script>
+</body>
+</html>
