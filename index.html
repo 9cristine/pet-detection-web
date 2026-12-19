@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pet Detection Studio</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css?v=2" />
+  <!-- ONNX Runtime Web, pinned to an exact version -->
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.js"></script>
+</head>
+<body>
+  <header>
+    <p class="eyebrow">YOLOv11 · ONNX Runtime Web</p>
+    <h1>Pet Detection Studio</h1>
+    <p>Run real-time cat, bird, and dog detection in the browser with persistent Supabase logging.</p>
+  </header>
+
+  <section class="controls">
+    <div class="control-row">
+      <div class="field-group">
+        <label for="modelSelect">Active Model</label>
+        <select id="modelSelect">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+          <option value="bird">Bird</option>
+        </select>
+      </div>
+
+      <button id="webcamBtn" type="button">Start Webcam</button>
+      <button id="detectBtn" type="button">Run Detection</button>
+    </div>
+  </section>
+
+  <p id="status">Loading app...</p>
+
+  <div class="upload-bar">
+    <label for="imageUpload" class="upload-btn">Upload Image</label>
+    <input type="file" id="imageUpload" accept="image/*" hidden />
+    <span id="fileName">No file chosen</span>
+  </div>
+
+  <section class="preview">
+    <video id="webcam" autoplay playsinline muted style="display: none;"></video>
+    <canvas id="canvas"></canvas>
+  </section>
+
+  <section class="results">
+    <h2>Current Results</h2>
+    <div id="currentResults">No detections yet.</div>
+  </section>
+
+  <section class="history">
+    <div class="history-header">
+      <h2>Detection History</h2>
+      <button id="refreshHistoryBtn" type="button">Refresh</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Model</th>
+          <th>Label</th>
+          <th>Confidence</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </section>
+
+  <script src="/app.js?v=1"></script>
+</body>
+</html>
