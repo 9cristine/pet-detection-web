@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PetDetect · Object Detection</title>
-  <link rel="stylesheet" href="/style.css?v=8" />
+  <link rel="stylesheet" href="/style.css?v=9" />
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -101,6 +101,14 @@
                 <option value="bird">Bird</option>
               </select>
             </div>
+
+            <div class="field-group slider-group">
+              <label for="thresholdSlider">
+                Confidence Threshold: <span id="thresholdValue">45%</span>
+              </label>
+              <input type="range" id="thresholdSlider" min="1" max="100" value="45" />
+            </div>
+
             <button id="webcamBtn" class="btn-secondary" type="button">Start Webcam</button>
             <button id="detectBtn" class="btn-primary" type="button">Run Detection</button>
           </div>
@@ -148,113 +156,4 @@
         </div>
       </section>
 
-      <section id="view-analytics" class="view">
-        <div class="charts-grid">
-          <div class="panel">
-            <h3>Detections by Class</h3>
-            <div class="chart-box">
-              <canvas id="classChart"></canvas>
-            </div>
-          </div>
-          <div class="panel">
-            <h3>Source Distribution</h3>
-            <div class="chart-box">
-              <canvas id="sourceChart"></canvas>
-            </div>
-          </div>
-        </div>
-        <div class="panel">
-          <h3>Confidence Score Trend (Latest 20)</h3>
-          <div class="chart-box chart-wide">
-            <canvas id="confidenceChart"></canvas>
-          </div>
-        </div>
-      </section>
-
-      <section id="view-performance" class="view">
-        <div class="panel">
-          <h3>Model Confidence Thresholds</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Model</th>
-                  <th>Input Size</th>
-                  <th>Confidence Threshold</th>
-                  <th>IoU Threshold</th>
-                  <th>Runtime</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>cat.onnx</td>
-                  <td>416 × 416</td>
-                  <td>45%</td>
-                  <td>45%</td>
-                  <td>ONNX Runtime Web (WASM)</td>
-                </tr>
-                <tr>
-                  <td>dog.onnx</td>
-                  <td>416 × 416</td>
-                  <td>85%</td>
-                  <td>45%</td>
-                  <td>ONNX Runtime Web (WASM)</td>
-                </tr>
-                <tr>
-                  <td>bird.onnx</td>
-                  <td>416 × 416</td>
-                  <td>25%</td>
-                  <td>45%</td>
-                  <td>ONNX Runtime Web (WASM)</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="view-models" class="view">
-        <div class="models-grid">
-          <div class="model-card">
-            <span class="model-tag">M1</span>
-            <h3>Cat Detector</h3>
-            <p class="model-desc">Single-class YOLOv11 model for detecting cats in uploaded images and webcam feeds.</p>
-            <dl class="spec-list">
-              <dt>Architecture</dt><dd>YOLOv11n (ONNX)</dd>
-              <dt>Input Size</dt><dd>416 × 416</dd>
-              <dt>Class Mapping</dt><dd>0: cat</dd>
-              <dt>Threshold</dt><dd>0.45</dd>
-            </dl>
-          </div>
-
-          <div class="model-card">
-            <span class="model-tag">M2</span>
-            <h3>Dog Detector</h3>
-            <p class="model-desc">Single-class YOLOv11 model calibrated with a higher confidence threshold to limit false positives.</p>
-            <dl class="spec-list">
-              <dt>Architecture</dt><dd>YOLOv11n (ONNX)</dd>
-              <dt>Input Size</dt><dd>416 × 416</dd>
-              <dt>Class Mapping</dt><dd>0: dog</dd>
-              <dt>Threshold</dt><dd>0.85</dd>
-            </dl>
-          </div>
-
-          <div class="model-card">
-            <span class="model-tag">M3</span>
-            <h3>Bird Detector</h3>
-            <p class="model-desc">Single-class YOLOv11 model with tuned sensitivity for bird detection in live video and photos.</p>
-            <dl class="spec-list">
-              <dt>Architecture</dt><dd>YOLOv11n (ONNX)</dd>
-              <dt>Input Size</dt><dd>416 × 416</dd>
-              <dt>Class Mapping</dt><dd>0: bird</dd>
-              <dt>Threshold</dt><dd>0.25</dd>
-            </dl>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <script src="/app.js?v=8"></script>
-</body>
-</html>
+      <section id="view-analytics" class
