@@ -1,6 +1,22 @@
 document.addEventListener("DOMContentLoaded", () => {
   const MODEL_INPUT_SIZE = 416;
   const IOU_THRESHOLD = 0.45;
+  const SESSION_KEY = "petdetect_session";
+
+  const ACCOUNTS = {
+    admin: { password: "admin123", role: "admin", displayName: "Cristine Joy Calumbiran" },
+    user: { password: "user123", role: "user", displayName: "Student User" }
+  };
+
+  const authScreen = document.getElementById("authScreen");
+  const appShell = document.getElementById("appShell");
+  const loginForm = document.getElementById("loginForm");
+  const usernameInput = document.getElementById("usernameInput");
+  const passwordInput = document.getElementById("passwordInput");
+  const loginError = document.getElementById("loginError");
+  const logoutBtn = document.getElementById("logoutBtn");
+  const sessionUser = document.getElementById("sessionUser");
+  const sessionRole = document.getElementById("sessionRole");
 
   const navItems = document.querySelectorAll(".nav-item");
   const views = document.querySelectorAll(".view");
@@ -28,6 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const ctx = canvas.getContext("2d");
   const sessions = {};
+  let currentUser = null;
   let activeSource = null;
   let webcamStream = null;
   let loadedImage = null;
@@ -36,9 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let sourceChart = null;
   let confidenceChart = null;
 
-  thresholdSlider.addEventListener("input", () => {
-    thresholdValue.textContent = `${thresholdSlider.value}%`;
-  });
+  const ADMIN_ONLY_VIEWS = new Set(["history", "analytics"]);
 
   const viewMeta = {
     dashboard: ["Dashboard", "Overview of logged detections and active models"],
@@ -49,19 +64,73 @@ document.addEventListener("DOMContentLoaded", () => {
     models: ["Model Information", "YOLO11n ONNX models — 416×416 inference"]
   };
 
+  function switchView(target) {
+    if (ADMIN_ONLY_VIEWS.has(target) && currentUser?.role !== "admin") {
+      target = "dashboard";
+    }
+    navItems.forEach((b) => b.classList.toggle("active", b.dataset.view === target));
+    views.forEach((v) => v.classList.toggle("active", v.id === `view-${target}`));
+    if (viewMeta[target]) {
+      pageTitle.textContent = viewMeta[target][0];
+      pageSubtitle.textContent = viewMeta[target][1];
+    }
+    if (target === "analytics" && currentUser?.role === "admin") {
+      renderCharts(historyRows);
+    }
+  }
+
+  function applySession(userObj) {
+    currentUser = userObj;
+    if (!currentUser) {
+      stopWebcam();
+      authScreen.style.display = "grid";
+      appShell.style.display = "none";
+      return;
+    }
+
+    authScreen.style.display = "none";
+    appShell.style.display = "flex";
+    sessionUser.textContent = currentUser.displayName;
+    sessionRole.textContent = currentUser.role.toUpperCase();
+
+    const isAdmin = currentUser.role === "admin";
+    document.querySelectorAll(".admin-only").forEach((el) => {
+      el.style.display = isAdmin ? "" : "none";
+    });
+
+    switchView("dashboard");
+    loadHistory();
+  }
+
+  loginForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const u = usernameInput.value.trim().toLowerCase();
+    const p = passwordInput.value;
+    const account = ACCOUNTS[u];
+    if (!account || account.password !== p) {
+      loginError.textContent = "Invalid username or password.";
+      loginError.style.display = "block";
+      return;
+    }
+    loginError.style.display = "none";
+    const sessionData = { username: u, role: account.role, displayName: account.displayName };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessionData));
+    passwordInput.value = "";
+    applySession(sessionData);
+  });
+
+  logoutBtn.addEventListener("click", () => {
+    sessionStorage.removeItem(SESSION_KEY);
+    applySession(null);
+  });
+
+  thresholdSlider.addEventListener("input", () => {
+    thresholdValue.textContent = `${thresholdSlider.value}%`;
+  });
+
   navItems.forEach((btn) => {
     btn.addEventListener("click", () => {
-      const target = btn.dataset.view;
-      navItems.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      views.forEach((v) => v.classList.toggle("active", v.id === `view-${target}`));
-      if (viewMeta[target]) {
-        pageTitle.textContent = viewMeta[target][0];
-        pageSubtitle.textContent = viewMeta[target][1];
-      }
-      if (target === "analytics") {
-        renderCharts(historyRows);
-      }
+      switchView(btn.dataset.view);
     });
   });
 
@@ -250,7 +319,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderCharts(rows) {
-    if (typeof Chart === "undefined") return;
+    if (typeof Chart === "undefined" || currentUser?.role !== "admin") return;
 
     const classCounts = { cat: 0, dog: 0, bird: 0 };
     const sourceCounts = { webcam: 0, upload: 0 };
@@ -263,7 +332,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     const recent = rows.slice(0, 20).reverse();
-
     const commonTicks = { color: "#8aa0bd" };
     const commonGrid = { color: "rgba(138, 160, 189, 0.12)" };
 
@@ -277,7 +345,7 @@ document.addEventListener("DOMContentLoaded", () => {
           datasets: [{
             label: "Detections",
             data: [classCounts.cat, classCounts.dog, classCounts.bird],
-            backgroundColor: ["#14b8a6", "#38bdf8", "#818cf8"],
+            backgroundColor: ["#f472b6", "#ec4899", "#f9a8d4"],
             borderRadius: 6
           }]
         },
@@ -302,7 +370,7 @@ document.addEventListener("DOMContentLoaded", () => {
           labels: ["Webcam", "Upload"],
           datasets: [{
             data: [sourceCounts.webcam, sourceCounts.upload],
-            backgroundColor: ["#14b8a6", "#38bdf8"],
+            backgroundColor: ["#f472b6", "#38bdf8"],
             borderWidth: 0
           }]
         },
@@ -326,8 +394,8 @@ document.addEventListener("DOMContentLoaded", () => {
           datasets: [{
             label: "Confidence (%)",
             data: recent.map((r) => (Number(r.confidence || 0) * 100).toFixed(1)),
-            borderColor: "#14b8a6",
-            backgroundColor: "rgba(20, 184, 166, 0.15)",
+            borderColor: "#f472b6",
+            backgroundColor: "rgba(244, 114, 182, 0.15)",
             fill: true,
             tension: 0.35
           }]
@@ -396,8 +464,8 @@ document.addEventListener("DOMContentLoaded", () => {
       ctx.lineWidth = 3;
       ctx.font = "16px sans-serif";
       detections.forEach((d) => {
-        ctx.strokeStyle = "#14b8a6";
-        ctx.fillStyle = "#14b8a6";
+        ctx.strokeStyle = "#f472b6";
+        ctx.fillStyle = "#f472b6";
         ctx.strokeRect(d.x1, d.y1, d.x2 - d.x1, d.y2 - d.y1);
         const text = `${d.label} ${(d.score * 100).toFixed(1)}%`;
         ctx.fillText(text, d.x1 + 4, Math.max(18, d.y1 - 6));
@@ -428,5 +496,12 @@ document.addEventListener("DOMContentLoaded", () => {
   refreshDashboardBtn.addEventListener("click", loadHistory);
 
   setStatus("Ready. Select a model and upload an image or start the webcam.");
-  loadHistory();
+
+  let savedSession = null;
+  try {
+    savedSession = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+  } catch {
+    savedSession = null;
+  }
+  applySession(savedSession);
 });
