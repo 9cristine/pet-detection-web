@@ -32,12 +32,13 @@
 
   <p id="status">Ready. Select a model and upload an image or start the webcam.</p>
 
+  <div class="upload-bar">
+    <label for="imageUpload" class="upload-btn">Upload Image</label>
+    <input type="file" id="imageUpload" accept="image/*" hidden />
+    <span id="fileName">No file chosen</span>
+  </div>
+
   <section class="preview">
-    <div class="upload-bar">
-      <label for="imageUpload" class="upload-btn">Upload Image</label>
-      <input type="file" id="imageUpload" accept="image/*" hidden />
-      <span id="fileName">No file chosen</span>
-    </div>
     <video id="webcam" autoplay playsinline muted style="display: none;"></video>
     <canvas id="canvas"></canvas>
   </section>

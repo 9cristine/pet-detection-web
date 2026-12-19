@@ -75,13 +75,18 @@ section {
   box-shadow: var(--shadow);
 }
 
+#status {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+  padding: 0 2px;
+}
+
 .upload-bar {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 12px;
-  padding: 0;
-  width: 100%;
+  margin-bottom: 12px;
 }
 
 #fileName {
