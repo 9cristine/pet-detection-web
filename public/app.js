@@ -1,28 +1,68 @@
 document.addEventListener("DOMContentLoaded", () => {
   const MODEL_INPUT_SIZE = 416;
-  const MODEL_THRESHOLDS = {
-  cat: 0.45,
-  bird: 0.25,
-  dog: 0.85
-};
   const IOU_THRESHOLD = 0.45;
+  const MODEL_THRESHOLDS = {
+    cat: 0.45,
+    bird: 0.25,
+    dog: 0.85
+  };
+
+  const navItems = document.querySelectorAll(".nav-item");
+  const views = document.querySelectorAll(".view");
+  const pageTitle = document.getElementById("pageTitle");
+  const pageSubtitle = document.getElementById("pageSubtitle");
 
   const modelSelect = document.getElementById("modelSelect");
   const imageUpload = document.getElementById("imageUpload");
   const webcamBtn = document.getElementById("webcamBtn");
   const detectBtn = document.getElementById("detectBtn");
   const refreshHistoryBtn = document.getElementById("refreshHistoryBtn");
+  const refreshDashboardBtn = document.getElementById("refreshDashboardBtn");
   const statusEl = document.getElementById("status");
   const webcam = document.getElementById("webcam");
   const canvas = document.getElementById("canvas");
   const currentResults = document.getElementById("currentResults");
   const historyBody = document.getElementById("historyBody");
+  const dashboardHistoryBody = document.getElementById("dashboardHistoryBody");
+
+  const kpiTotal = document.getElementById("kpiTotal");
+  const kpiAvgConf = document.getElementById("kpiAvgConf");
+  const kpiTopClass = document.getElementById("kpiTopClass");
 
   const ctx = canvas.getContext("2d");
   const sessions = {};
   let activeSource = null;
   let webcamStream = null;
   let loadedImage = null;
+  let historyRows = [];
+  let classChart = null;
+  let sourceChart = null;
+  let confidenceChart = null;
+
+  const viewMeta = {
+    dashboard: ["Dashboard", "Overview of logged detections and active models"],
+    studio: ["Detection Studio", "Run real-time cat, bird, and dog inference in the browser"],
+    history: ["History & Reports", "Complete log of detections saved in Supabase"],
+    analytics: ["Detection Analytics", "Class breakdown, source split, and confidence trends"],
+    performance: ["Model Performance", "Per-model input size and threshold configuration"],
+    models: ["Model Information", "YOLO11n ONNX models — 416×416 inference"]
+  };
+
+  navItems.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.view;
+      navItems.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      views.forEach((v) => v.classList.toggle("active", v.id === `view-${target}`));
+      if (viewMeta[target]) {
+        pageTitle.textContent = viewMeta[target][0];
+        pageSubtitle.textContent = viewMeta[target][1];
+      }
+      if (target === "analytics") {
+        renderCharts(historyRows);
+      }
+    });
+  });
 
   function setStatus(message) {
     statusEl.textContent = message;
@@ -95,10 +135,11 @@ document.addEventListener("DOMContentLoaded", () => {
     octx.drawImage(source, 0, 0, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE);
     const { data } = octx.getImageData(0, 0, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE);
     const float32Data = new Float32Array(3 * MODEL_INPUT_SIZE * MODEL_INPUT_SIZE);
-    for (let i = 0; i < MODEL_INPUT_SIZE * MODEL_INPUT_SIZE; i++) {
+    const plane = MODEL_INPUT_SIZE * MODEL_INPUT_SIZE;
+    for (let i = 0; i < plane; i++) {
       float32Data[i] = data[i * 4] / 255.0;
-      float32Data[i + MODEL_INPUT_SIZE * MODEL_INPUT_SIZE] = data[i * 4 + 1] / 255.0;
-      float32Data[i + 2 * MODEL_INPUT_SIZE * MODEL_INPUT_SIZE] = data[i * 4 + 2] / 255.0;
+      float32Data[i + plane] = data[i * 4 + 1] / 255.0;
+      float32Data[i + 2 * plane] = data[i * 4 + 2] / 255.0;
     }
     return new ort.Tensor("float32", float32Data, [1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE]);
   }
@@ -126,35 +167,182 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function parseOutput(output, width, height, label) {
-  const data = output.data;
-  const numAnchors = output.dims[2];
-  const threshold = MODEL_THRESHOLDS[label] ?? 0.45;
-  const boxes = [];
-  let maxScore = 0;
+    const data = output.data;
+    const numAnchors = output.dims[2];
+    const threshold = MODEL_THRESHOLDS[label] ?? 0.45;
+    const boxes = [];
+    let maxScore = 0;
 
-  for (let i = 0; i < numAnchors; i++) {
-    const cx = data[i];
-    const cy = data[numAnchors + i];
-    const w = data[2 * numAnchors + i];
-    const h = data[3 * numAnchors + i];
-    const score = data[4 * numAnchors + i];
-    if (score > maxScore) maxScore = score;
-    if (score >= threshold) {
-      const scaleX = width / MODEL_INPUT_SIZE;
-      const scaleY = height / MODEL_INPUT_SIZE;
-      boxes.push({
-        x1: (cx - w / 2) * scaleX,
-        y1: (cy - h / 2) * scaleY,
-        x2: (cx + w / 2) * scaleX,
-        y2: (cy + h / 2) * scaleY,
-        score,
-        label
+    for (let i = 0; i < numAnchors; i++) {
+      const cx = data[i];
+      const cy = data[numAnchors + i];
+      const w = data[2 * numAnchors + i];
+      const h = data[3 * numAnchors + i];
+      const score = data[4 * numAnchors + i];
+      if (score > maxScore) maxScore = score;
+      if (score >= threshold) {
+        const scaleX = width / MODEL_INPUT_SIZE;
+        const scaleY = height / MODEL_INPUT_SIZE;
+        boxes.push({
+          x1: (cx - w / 2) * scaleX,
+          y1: (cy - h / 2) * scaleY,
+          x2: (cx + w / 2) * scaleX,
+          y2: (cy + h / 2) * scaleY,
+          score,
+          label
+        });
+      }
+    }
+    console.log(`[PetDetection] ${label} max raw score: ${(maxScore * 100).toFixed(1)}%`);
+    return nms(boxes);
+  }
+
+  function renderTables(rows) {
+    const html = rows
+      .map(
+        (r) => `
+      <tr>
+        <td>${new Date(r.created_at || Date.now()).toLocaleString()}</td>
+        <td>${r.model || "-"}</td>
+        <td>${r.label || "-"}</td>
+        <td>${r.confidence ? (Number(r.confidence) * 100).toFixed(1) + "%" : "-"}</td>
+        <td>${r.source || "-"}</td>
+      </tr>`
+      )
+      .join("");
+    const empty = `<tr><td colspan="5">No detections logged yet.</td></tr>`;
+    historyBody.innerHTML = rows.length ? html : empty;
+    dashboardHistoryBody.innerHTML = rows.length
+      ? rows
+          .slice(0, 8)
+          .map(
+            (r) => `
+        <tr>
+          <td>${new Date(r.created_at || Date.now()).toLocaleString()}</td>
+          <td>${r.model || "-"}</td>
+          <td>${r.label || "-"}</td>
+          <td>${r.confidence ? (Number(r.confidence) * 100).toFixed(1) + "%" : "-"}</td>
+          <td>${r.source || "-"}</td>
+        </tr>`
+          )
+          .join("")
+      : empty;
+  }
+
+  function renderKPIs(rows) {
+    kpiTotal.textContent = rows.length;
+    if (!rows.length) {
+      kpiAvgConf.textContent = "0.0%";
+      kpiTopClass.textContent = "-";
+      return;
+    }
+    const avg = rows.reduce((sum, r) => sum + Number(r.confidence || 0), 0) / rows.length;
+    kpiAvgConf.textContent = `${(avg * 100).toFixed(1)}%`;
+
+    const counts = {};
+    rows.forEach((r) => {
+      const key = r.label || r.model || "unknown";
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    kpiTopClass.textContent = top ? top[0] : "-";
+  }
+
+  function renderCharts(rows) {
+    if (typeof Chart === "undefined") return;
+
+    const classCounts = { cat: 0, dog: 0, bird: 0 };
+    const sourceCounts = { webcam: 0, upload: 0 };
+
+    rows.forEach((r) => {
+      const lbl = (r.label || r.model || "").toLowerCase();
+      if (classCounts[lbl] !== undefined) classCounts[lbl]++;
+      const src = (r.source || "").toLowerCase();
+      if (sourceCounts[src] !== undefined) sourceCounts[src]++;
+    });
+
+    const recent = rows.slice(0, 20).reverse();
+
+    const commonTicks = { color: "#8aa0bd" };
+    const commonGrid = { color: "rgba(138, 160, 189, 0.12)" };
+
+    const classCanvas = document.getElementById("classChart");
+    if (classCanvas) {
+      if (classChart) classChart.destroy();
+      classChart = new Chart(classCanvas, {
+        type: "bar",
+        data: {
+          labels: ["Cat", "Dog", "Bird"],
+          datasets: [{
+            label: "Detections",
+            data: [classCounts.cat, classCounts.dog, classCounts.bird],
+            backgroundColor: ["#14b8a6", "#38bdf8", "#818cf8"],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: commonTicks, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { ...commonTicks, precision: 0 }, grid: commonGrid }
+          }
+        }
+      });
+    }
+
+    const sourceCanvas = document.getElementById("sourceChart");
+    if (sourceCanvas) {
+      if (sourceChart) sourceChart.destroy();
+      sourceChart = new Chart(sourceCanvas, {
+        type: "doughnut",
+        data: {
+          labels: ["Webcam", "Upload"],
+          datasets: [{
+            data: [sourceCounts.webcam, sourceCounts.upload],
+            backgroundColor: ["#14b8a6", "#38bdf8"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { color: "#e6eef8" } }
+          }
+        }
+      });
+    }
+
+    const confCanvas = document.getElementById("confidenceChart");
+    if (confCanvas) {
+      if (confidenceChart) confidenceChart.destroy();
+      confidenceChart = new Chart(confCanvas, {
+        type: "line",
+        data: {
+          labels: recent.map((r) => new Date(r.created_at || Date.now()).toLocaleTimeString()),
+          datasets: [{
+            label: "Confidence (%)",
+            data: recent.map((r) => (Number(r.confidence || 0) * 100).toFixed(1)),
+            borderColor: "#14b8a6",
+            backgroundColor: "rgba(20, 184, 166, 0.15)",
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "#e6eef8" } } },
+          scales: {
+            x: { ticks: commonTicks, grid: { display: false } },
+            y: { min: 0, max: 100, ticks: commonTicks, grid: commonGrid }
+          }
+        }
       });
     }
   }
-  console.log(`[PetDetection] ${label} max raw score: ${(maxScore * 100).toFixed(1)}% (threshold: ${(threshold * 100).toFixed(0)}%)`);
-  return nms(boxes);
-}
 
   async function saveDetection(entry) {
     try {
@@ -173,18 +361,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const res = await fetch("/api/detections");
       if (!res.ok) return;
       const rows = await res.json();
-      historyBody.innerHTML = rows
-        .map(
-          (r) => `
-        <tr>
-          <td>${new Date(r.created_at || Date.now()).toLocaleString()}</td>
-          <td>${r.model || "-"}</td>
-          <td>${r.label || "-"}</td>
-          <td>${r.confidence ? (Number(r.confidence) * 100).toFixed(1) + "%" : "-"}</td>
-          <td>${r.source || "-"}</td>
-        </tr>`
-        )
-        .join("");
+      historyRows = Array.isArray(rows) ? rows : [];
+      renderTables(historyRows);
+      renderKPIs(historyRows);
+      renderCharts(historyRows);
     } catch (err) {
       console.error("Failed to load history:", err);
     }
@@ -215,8 +395,8 @@ document.addEventListener("DOMContentLoaded", () => {
       ctx.lineWidth = 3;
       ctx.font = "16px sans-serif";
       detections.forEach((d) => {
-        ctx.strokeStyle = "#a855f7";
-        ctx.fillStyle = "#a855f7";
+        ctx.strokeStyle = "#14b8a6";
+        ctx.fillStyle = "#14b8a6";
         ctx.strokeRect(d.x1, d.y1, d.x2 - d.x1, d.y2 - d.y1);
         const text = `${d.label} ${(d.score * 100).toFixed(1)}%`;
         ctx.fillText(text, d.x1 + 4, Math.max(18, d.y1 - 6));
@@ -244,6 +424,8 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   refreshHistoryBtn.addEventListener("click", loadHistory);
+  refreshDashboardBtn.addEventListener("click", loadHistory);
+
   setStatus("Ready. Select a model and upload an image or start the webcam.");
   loadHistory();
 });
