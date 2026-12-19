@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pet Detection Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">YOLOv11 &middot; ONNX Runtime Web</div>
+      <h1>Pet Detection Studio</h1>
+      <p>Run real-time cat, bird, and dog detection in the browser with persistent Supabase logging.</p>
+    </header>
+
+    <section class="controls card">
+      <div class="control-group">
+        <label for="modelSelect" class="field-label">Active Model</label>
+        <select id="modelSelect">
+          <option value="cat">Cat</option>
+          <option value="bird">Bird</option>
+          <option value="dog">Dog</option>
+        </select>
+      </div>
+
+      <div class="control-group actions">
+        <label for="imageUpload" class="btn neutral">Upload Image</label>
+        <input type="file" id="imageUpload" accept="image/*" hidden />
+        <button id="webcamBtn" class="btn secondary">Start Webcam</button>
+        <button id="detectBtn" class="btn primary">Run Detection</button>
+      </div>
+    </section>
+
+    <div id="status" class="status">Ready. Select a model and upload an image or start the webcam.</div>
+
+    <section class="viewer card">
+      <video id="webcam" autoplay playsinline muted hidden></video>
+      <canvas id="canvas"></canvas>
+    </section>
+
+    <div class="grid-lower">
+      <section class="results card">
+        <h2>Current Results</h2>
+        <ul id="currentResults"></ul>
+      </section>
+
+      <section class="history card">
+        <div class="history-header">
+          <h2>Detection History</h2>
+          <button id="refreshHistoryBtn" class="btn small neutral">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Model</th>
+                <th>Label</th>
+                <th>Confidence</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
