@@ -310,15 +310,18 @@ tbody tr:last-child td {
 .controls-panel .control-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
+.controls-panel .field-group,
 .field-group {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 6px;
+  flex: 0 0 auto;
 }
 
 .field-group label {
@@ -329,6 +332,7 @@ tbody tr:last-child td {
 
 .field-group select,
 .controls-panel select,
+.controls-panel #modelSelect,
 #modelSelect {
   appearance: none;
   background: rgba(15, 23, 42, 0.92);
@@ -338,21 +342,35 @@ tbody tr:last-child td {
   padding: 6px 34px 6px 14px;
   font-size: 15px;
   font-weight: 600;
-  min-width: 140px;
+  min-width: 150px;
+  height: 40px;
   cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23f472b6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
 
+.controls-panel .slider-group,
 .slider-group {
+  flex: 1 1 260px;
   min-width: 240px;
-  flex: 1;
+  max-width: 440px;
 }
 
 .slider-group span {
   color: var(--accent-soft);
   font-weight: 700;
+}
+
+.controls-panel .control-row > .btn-primary,
+.controls-panel .control-row > .btn-secondary {
+  align-self: flex-end;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 input[type="range"] {
@@ -361,7 +379,11 @@ input[type="range"] {
   filter: drop-shadow(0 0 6px rgba(236, 72, 153, 0.45));
 }
 
+.controls-panel .upload-row,
 .upload-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 12px;
 }
 
@@ -509,6 +531,22 @@ input[type="file"]::file-selector-button:hover {
   .studio-grid,
   .charts-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .controls-panel .control-row {
+    align-items: stretch;
+  }
+
+  .controls-panel .slider-group {
+    max-width: none;
+  }
+
+  .controls-panel .control-row > .btn-primary,
+  .controls-panel .control-row > .btn-secondary {
+    align-self: stretch;
+    flex: 1 1 160px;
   }
 }
 
