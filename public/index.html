@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PetDetect · Object Detection</title>
-  <link rel="stylesheet" href="/style.css?v=22" />
+  <link rel="stylesheet" href="/style.css?v=23" />
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -36,7 +36,6 @@
       <div class="sidebar-footer">
         <div class="user-card">
           <p class="user-name">PetDetect Workspace</p>
-          <p class="user-meta">DCpET 2-3 · PUP ITECH</p>
           <span class="role-pill">OPEN</span>
         </div>
       </div>
@@ -45,4 +44,85 @@
     <main class="main-content">
       <header class="topbar">
         <h2 id="pageTitle">Dashboard</h2>
-        <p id
+        <p id="pageSubtitle">Lab-kit telemetry — YOLO11 ONNX models (416x416) &amp; Supabase logs</p>
+      </header>
+
+      <section id="view-dashboard" class="view active">
+        <div class="lab-kpi-grid">
+          <div class="lab-card kpi-card">
+            <span class="lab-eyebrow">Telemetry</span>
+            <span class="kpi-label">Total Detections</span>
+            <strong id="kpiTotal">0</strong>
+          </div>
+          <div class="lab-card kpi-card">
+            <span class="lab-eyebrow">Mean Score</span>
+            <span class="kpi-label">Average Confidence</span>
+            <strong id="kpiAvgConf">0.0%</strong>
+          </div>
+          <div class="lab-card kpi-card">
+            <span class="lab-eyebrow">Dominant Class</span>
+            <span class="kpi-label">Most Detected Class</span>
+            <strong id="kpiTopClass">-</strong>
+          </div>
+          <div class="lab-card kpi-card">
+            <span class="lab-eyebrow">Runtime</span>
+            <span class="kpi-label">Active Models</span>
+            <strong>3</strong>
+          </div>
+        </div>
+
+        <div class="lab-card panel">
+          <div class="panel-header">
+            <div>
+              <span class="lab-eyebrow">Supabase Stream</span>
+              <h3>Recent Activity</h3>
+            </div>
+            <button id="refreshDashboardBtn" class="btn-secondary" type="button">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="lab-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Model</th>
+                  <th>Label</th>
+                  <th>Confidence</th>
+                  <th>Source</th>
+                </tr>
+              </thead>
+              <tbody id="dashboardHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-studio" class="view">
+        <div class="panel controls-panel">
+          <div class="studio-top-row">
+            <div class="field-group">
+              <label for="modelSelect">Active Model</label>
+              <select id="modelSelect">
+                <option value="cat">Cat</option>
+                <option value="dog">Dog</option>
+                <option value="bird">Bird</option>
+              </select>
+            </div>
+
+            <div class="studio-action-group">
+              <button id="webcamBtn" class="btn-secondary" type="button">Start Webcam</button>
+              <button id="detectBtn" class="btn-primary" type="button">Run Detection</button>
+            </div>
+          </div>
+
+          <div class="field-group slider-group">
+            <label for="thresholdSlider">
+              Confidence Threshold: <span id="thresholdValue">45%</span>
+            </label>
+            <input type="range" id="thresholdSlider" min="1" max="100" value="45" />
+          </div>
+
+          <div class="upload-row">
+            <input type="file" id="imageUpload" accept="image/*" />
+          </div>
+
+          <p id="status" class="status-text">Ready. Select a model and
