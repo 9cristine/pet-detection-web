@@ -244,3 +244,19 @@ async function loadHistory() {
 
 refreshHistoryBtn.addEventListener("click", loadHistory);
 loadHistory();
+
+const themeToggle = document.getElementById("themeToggle");
+const savedTheme = localStorage.getItem("theme");
+
+if (savedTheme === "light") {
+  document.body.classList.add("light-mode");
+  if (themeToggle) themeToggle.textContent = "Dark Mode";
+}
+
+if (themeToggle) {
+  themeToggle.addEventListener("click", () => {
+    const isLight = document.body.classList.toggle("light-mode");
+    themeToggle.textContent = isLight ? "Dark Mode" : "Light Mode";
+    localStorage.setItem("theme", isLight ? "light" : "dark");
+  });
+}
