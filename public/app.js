@@ -1,5 +1,5 @@
-const MODEL_INPUT_SIZE = 416;
-const CONF_THRESHOLD = 0.4;
+const MODEL_INPUT_SIZE = 640;
+const CONF_THRESHOLD = 0.45;
 const IOU_THRESHOLD = 0.45;
 
 const modelSelect = document.getElementById("modelSelect");
@@ -30,6 +30,16 @@ async function getSession(modelName) {
   return sessions[modelName];
 }
 
+function stopWebcam() {
+  if (webcamStream) {
+    webcamStream.getTracks().forEach((track) => track.stop());
+    webcamStream = null;
+  }
+  webcam.srcObject = null;
+  webcam.style.display = "none";
+  webcamBtn.textContent = "Start Webcam";
+}
+
 imageUpload.addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -37,11 +47,11 @@ imageUpload.addEventListener("change", (e) => {
   const img = new Image();
   img.onload = () => {
     loadedImage = img;
-    activeSource = "image";
+    activeSource = "upload";
     canvas.width = img.width;
     canvas.height = img.height;
     ctx.drawImage(img, 0, 0);
-    statusEl.textContent = `Image loaded (${img.width}x${img.height}). Click Run Detection.`;
+    statusEl.textContent = "Image loaded. Click Run Detection.";
   };
   img.src = URL.createObjectURL(file);
 });
@@ -49,46 +59,36 @@ imageUpload.addEventListener("change", (e) => {
 webcamBtn.addEventListener("click", async () => {
   if (webcamStream) {
     stopWebcam();
+    statusEl.textContent = "Webcam stopped.";
     return;
   }
   try {
     webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
     webcam.srcObject = webcamStream;
-    await webcam.play();
+    webcam.style.display = "block";
     activeSource = "webcam";
+    loadedImage = null;
     webcamBtn.textContent = "Stop Webcam";
-    statusEl.textContent = "Webcam running. Click Run Detection to capture and detect.";
+    statusEl.textContent = "Webcam active. Click Run Detection.";
   } catch (err) {
     statusEl.textContent = `Webcam error: ${err.message}`;
   }
 });
 
-function stopWebcam() {
-  if (webcamStream) {
-    webcamStream.getTracks().forEach((track) => track.stop());
-    webcamStream = null;
-  }
-  webcamBtn.textContent = "Start Webcam";
-}
-
-function preprocess(source, width, height) {
+function preprocess(source) {
   const offscreen = document.createElement("canvas");
   offscreen.width = MODEL_INPUT_SIZE;
   offscreen.height = MODEL_INPUT_SIZE;
   const octx = offscreen.getContext("2d");
-  octx.drawImage(source, 0, 0, width, height, 0, 0, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE);
-  const imageData = octx.getImageData(0, 0, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE).data;
-
-  const red = [];
-  const green = [];
-  const blue = [];
-  for (let i = 0; i < imageData.length; i += 4) {
-    red.push(imageData[i] / 255);
-    green.push(imageData[i + 1] / 255);
-    blue.push(imageData[i + 2] / 255);
+  octx.drawImage(source, 0, 0, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE);
+  const { data } = octx.getImageData(0, 0, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE);
+  const float32Data = new Float32Array(3 * MODEL_INPUT_SIZE * MODEL_INPUT_SIZE);
+  for (let i = 0; i < MODEL_INPUT_SIZE * MODEL_INPUT_SIZE; i++) {
+    float32Data[i] = data[i * 4] / 255.0;
+    float32Data[i + MODEL_INPUT_SIZE * MODEL_INPUT_SIZE] = data[i * 4 + 1] / 255.0;
+    float32Data[i + 2 * MODEL_INPUT_SIZE * MODEL_INPUT_SIZE] = data[i * 4 + 2] / 255.0;
   }
-  const input = Float32Array.from([...red, ...green, ...blue]);
-  return new ort.Tensor("float32", input, [1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE]);
+  return new ort.Tensor("float32", float32Data, [1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE]);
 }
 
 function iou(a, b) {
@@ -99,120 +99,52 @@ function iou(a, b) {
   const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
   const areaA = (a.x2 - a.x1) * (a.y2 - a.y1);
   const areaB = (b.x2 - b.x1) * (b.y2 - b.y1);
-  return inter / (areaA + areaB - inter || 1);
+  return inter / (areaA + areaB - inter + 1e-6);
 }
 
 function nms(boxes) {
   boxes.sort((a, b) => b.score - a.score);
-  const keep = [];
+  const kept = [];
   for (const box of boxes) {
-    if (keep.every((k) => iou(k, box) < IOU_THRESHOLD)) {
-      keep.push(box);
+    if (kept.every((k) => iou(box, k) < IOU_THRESHOLD)) {
+      kept.push(box);
     }
   }
-  return keep;
+  return kept;
 }
 
-detectBtn.addEventListener("click", async () => {
-  if (!activeSource) {
-    statusEl.textContent = "Please upload an image or start the webcam first.";
-    return;
-  }
-
-  const modelName = modelSelect.value;
-  let sourceEl = loadedImage;
-  let srcW = loadedImage ? loadedImage.width : 0;
-  let srcH = loadedImage ? loadedImage.height : 0;
-
-  if (activeSource === "webcam" && webcamStream) {
-    sourceEl = webcam;
-    srcW = webcam.videoWidth;
-    srcH = webcam.videoHeight;
-  }
-
-  canvas.width = srcW;
-  canvas.height = srcH;
-  ctx.drawImage(sourceEl, 0, 0, srcW, srcH);
-
-  try {
-    const session = await getSession(modelName);
-    statusEl.textContent = `Running ${modelName} detection...`;
-
-    const tensor = preprocess(sourceEl, srcW, srcH);
-    const inputName = session.inputNames[0];
-    const results = await session.run({ [inputName]: tensor });
-    const output = results[session.outputNames[0]];
-    const data = output.data;
-    const [, numAttrs, numAnchors] = output.dims;
-
-    const boxes = [];
-    const scaleX = srcW / MODEL_INPUT_SIZE;
-    const scaleY = srcH / MODEL_INPUT_SIZE;
-
-    for (let i = 0; i < numAnchors; i++) {
-      let bestScore = 0;
-      for (let c = 4; c < numAttrs; c++) {
-        const score = data[c * numAnchors + i];
-        if (score > bestScore) {
-          bestScore = score;
-        }
-      }
-      if (bestScore >= CONF_THRESHOLD) {
-        const cx = data[0 * numAnchors + i];
-        const cy = data[1 * numAnchors + i];
-        const w = data[2 * numAnchors + i];
-        const h = data[3 * numAnchors + i];
-        boxes.push({
-          x1: (cx - w / 2) * scaleX,
-          y1: (cy - h / 2) * scaleY,
-          x2: (cx + w / 2) * scaleX,
-          y2: (cy + h / 2) * scaleY,
-          score: bestScore,
-          label: modelName,
-        });
-      }
-    }
-
-    const finalBoxes = nms(boxes);
-    currentResults.innerHTML = "";
-
-    for (const box of finalBoxes) {
-      ctx.strokeStyle = "#22c55e";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
-
-      const text = `${box.label} ${(box.score * 100).toFixed(1)}%`;
-      ctx.fillStyle = "#22c55e";
-      ctx.fillRect(box.x1, Math.max(0, box.y1 - 24), ctx.measureText(text).width + 12, 22);
-      ctx.fillStyle = "#020617";
-      ctx.font = "bold 14px sans-serif";
-      ctx.fillText(text, box.x1 + 6, Math.max(15, box.y1 - 8));
-
-      const li = document.createElement("li");
-      li.textContent = text;
-      currentResults.appendChild(li);
-
-      await saveDetection({
-        model_used: modelName,
-        detected_label: box.label,
-        confidence: Number(box.score.toFixed(4)),
-        source_type: activeSource,
+function parseOutput(output, width, height, label) {
+  const data = output.data;
+  const numAnchors = output.dims[2];
+  const boxes = [];
+  for (let i = 0; i < numAnchors; i++) {
+    const cx = data[i];
+    const cy = data[numAnchors + i];
+    const w = data[2 * numAnchors + i];
+    const h = data[3 * numAnchors + i];
+    const score = data[4 * numAnchors + i];
+    if (score >= CONF_THRESHOLD) {
+      const scaleX = width / MODEL_INPUT_SIZE;
+      const scaleY = height / MODEL_INPUT_SIZE;
+      boxes.push({
+        x1: (cx - w / 2) * scaleX,
+        y1: (cy - h / 2) * scaleY,
+        x2: (cx + w / 2) * scaleX,
+        y2: (cy + h / 2) * scaleY,
+        score,
+        label
       });
     }
-
-    statusEl.textContent = `Done! Found ${finalBoxes.length} ${modelName}(s).`;
-    loadHistory();
-  } catch (err) {
-    statusEl.textContent = `Detection error: ${err.message}`;
   }
-});
+  return nms(boxes);
+}
 
-async function saveDetection(payload) {
+async function saveDetection(entry) {
   try {
     await fetch("/api/detections", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(entry)
     });
   } catch (err) {
     console.error("Failed to save detection:", err);
@@ -222,33 +154,78 @@ async function saveDetection(payload) {
 async function loadHistory() {
   try {
     const res = await fetch("/api/detections");
+    if (!res.ok) return;
     const rows = await res.json();
-    if (!Array.isArray(rows)) return;
-    historyBody.innerHTML = "";
-    for (const row of rows) {
-      const tr = document.createElement("tr");
-      const time = new Date(row.created_at).toLocaleString();
-      tr.innerHTML = `
-        <td>${time}</td>
-        <td>${row.model_used}</td>
-        <td>${row.detected_label}</td>
-        <td>${(row.confidence * 100).toFixed(1)}%</td>
-        <td>${row.source_type}</td>
-      `;
-      historyBody.appendChild(tr);
-    }
+    historyBody.innerHTML = rows
+      .map(
+        (r) => `
+      <tr>
+        <td>${new Date(r.created_at || Date.now()).toLocaleString()}</td>
+        <td>${r.model || "-"}</td>
+        <td>${r.label || "-"}</td>
+        <td>${r.confidence ? (Number(r.confidence) * 100).toFixed(1) + "%" : "-"}</td>
+        <td>${r.source || "-"}</td>
+      </tr>`
+      )
+      .join("");
   } catch (err) {
     console.error("Failed to load history:", err);
   }
 }
 
+detectBtn.addEventListener("click", async () => {
+  const source = activeSource === "webcam" ? webcam : loadedImage;
+  if (!source) {
+    statusEl.textContent = "Please upload an image or start the webcam first.";
+    return;
+  }
+  const modelName = modelSelect.value;
+  try {
+    const session = await getSession(modelName);
+    const width = activeSource === "webcam" ? webcam.videoWidth : loadedImage.width;
+    const height = activeSource === "webcam" ? webcam.videoHeight : loadedImage.height;
+    canvas.width = width;
+    canvas.height = height;
+    ctx.drawImage(source, 0, 0, width, height);
+
+    statusEl.textContent = "Running detection...";
+    const inputTensor = preprocess(source);
+    const inputName = session.inputNames[0];
+    const results = await session.run({ [inputName]: inputTensor });
+    const output = results[session.outputNames[0]];
+    const detections = parseOutput(output, width, height, modelName);
+
+    ctx.lineWidth = 3;
+    ctx.font = "16px sans-serif";
+    detections.forEach((d) => {
+      ctx.strokeStyle = "#a855f7";
+      ctx.fillStyle = "#a855f7";
+      ctx.strokeRect(d.x1, d.y1, d.x2 - d.x1, d.y2 - d.y1);
+      const text = `${d.label} ${(d.score * 100).toFixed(1)}%`;
+      ctx.fillText(text, d.x1 + 4, Math.max(18, d.y1 - 6));
+    });
+
+    if (detections.length === 0) {
+      currentResults.textContent = `No ${modelName} detected.`;
+      statusEl.textContent = "Detection complete. No objects found.";
+    } else {
+      currentResults.innerHTML = detections
+        .map((d) => `<p>${d.label}: ${(d.score * 100).toFixed(1)}%</p>`)
+        .join("");
+      statusEl.textContent = `Detected ${detections.length} ${modelName}(s).`;
+      await saveDetection({
+        model: modelName,
+        label: detections[0].label,
+        confidence: detections[0].score,
+        source: activeSource
+      });
+      loadHistory();
+    }
+  } catch (err) {
+    statusEl.textContent = `Detection error: ${err.message}`;
+    console.error(err);
+  }
+});
+
 refreshHistoryBtn.addEventListener("click", loadHistory);
 loadHistory();
-
-const themeToggle = document.getElementById("themeToggle");
-const savedTheme = localStorage.getItem("theme");
-
-if (savedTheme === "light") {
-  document.body.classList.add("light-mode");
-  if (themeToggle) themeToggle.textContent = "Dark Mode";
-}
